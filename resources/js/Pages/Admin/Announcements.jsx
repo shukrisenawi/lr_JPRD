@@ -6,7 +6,8 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
 export default function Announcements({ announcements, roles, users }) {
-    const form = useForm({ title: '', type: 'text', body: '', body_format: 'html', poster: null, audience: 'all', role_ids: [], user_ids: [], starts_at: '', expires_at: '' });
+    const defaultRoleIds = roles.filter((role) => role.name === 'Bilik Operasi UDM').map((role) => role.id);
+    const form = useForm({ title: '', type: 'text', body: '', body_format: 'html', poster: null, audience: 'roles', role_ids: defaultRoleIds, user_ids: [], starts_at: '', expires_at: '' });
     const [search, setSearch] = useState('');
     const [fileKey, setFileKey] = useState(0);
     const [showCreate, setShowCreate] = useState(false);
