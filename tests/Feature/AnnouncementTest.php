@@ -5,6 +5,38 @@ use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
+it('updates announcement content recipients and schedule without changing its status', function () {
+    $admin = User::factory()->masterAdmin()->create();
+    $recipient = User::factory()->withModules(['dashboard'])->create();
+    $item = Announcement::create(['title' => 'Asal', 'body' => 'Lama', 'audience' => 'roles', 'is_active' => false]);
+    $item->roles()->attach($recipient->role_id);
+    $data = ['title' => 'Dikemas kini', 'type' => 'text', 'body' => '<p>Baharu</p>', 'body_format' => 'html', 'audience' => 'users', 'user_ids' => [$recipient->id], 'starts_at' => '2026-12-01', 'expires_at' => '2026-12-02'];
+    $this->actingAs($admin)->put(route('admin.announcements.update', $item), $data)->assertSessionHasNoErrors()->assertRedirect();
+    expect($item->fresh()->title)->toBe('Dikemas kini');
+    expect($item->fresh()->is_active)->toBeFalse();
+    expect($item->roles()->count())->toBe(0);
+    expect($item->users()->pluck('users.id')->all())->toBe([$recipient->id]);
+    $this->put(route('admin.announcements.update', $item), [...$data, 'expires_at' => '2026-11-30'])->assertSessionHasErrors('expires_at');
+    $this->actingAs($recipient)->putJson(route('admin.announcements.update', $item), $data)->assertForbidden();
+});
+
+it('retains replaces and removes the existing poster when editing', function () {
+    Storage::fake('local');
+    $admin = User::factory()->masterAdmin()->create();
+    Storage::disk('local')->put('announcements/original.png', 'poster');
+    $item = Announcement::create(['title' => 'Poster', 'poster_path' => 'announcements/original.png', 'audience' => 'all']);
+    $data = ['title' => 'Poster baharu', 'type' => 'poster', 'audience' => 'all'];
+    $this->actingAs($admin)->put(route('admin.announcements.update', $item), $data)->assertSessionHasNoErrors();
+    expect($item->fresh()->poster_path)->toBe('announcements/original.png');
+    $this->post(route('admin.announcements.update', $item), [...$data, '_method' => 'put', 'poster' => UploadedFile::fake()->image('new.png')])->assertSessionHasNoErrors();
+    $path = $item->fresh()->poster_path;
+    Storage::disk('local')->assertMissing('announcements/original.png');
+    Storage::disk('local')->assertExists($path);
+    $this->put(route('admin.announcements.update', $item), [...$data, 'type' => 'text', 'body' => 'Mesej'])->assertSessionHasNoErrors();
+    expect($item->fresh()->poster_path)->toBeNull();
+    Storage::disk('local')->assertMissing($path);
+});
+
 it('stores rich text while keeping legacy messages as plain text', function () {
     $admin = User::factory()->masterAdmin()->create();
     $this->actingAs($admin)->post(route('admin.announcements.store'), ['title' => 'Format', 'type' => 'text', 'body' => '<p><strong>Mesej tebal</strong></p>', 'body_format' => 'html', 'audience' => 'all'])->assertSessionHasNoErrors();

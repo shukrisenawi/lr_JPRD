@@ -73,9 +73,46 @@ class AnnouncementController extends Controller
     public function update(Request $request, Announcement $announcement)
     {
         abort_unless($request->user()->isMasterAdmin(), 403);
-        $announcement->update($request->validate(['is_active' => ['required', 'boolean']]));
+        if (! $request->has('title')) {
+            $announcement->update($request->validate(['is_active' => ['required', 'boolean']]));
 
-        return back()->with('success', 'Status pengumuman dikemas kini.');
+            return back()->with('success', 'Status pengumuman dikemas kini.');
+        }
+
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'type' => ['required', Rule::in(['text', 'poster'])],
+            'body' => ['required_if:type,text', 'nullable', 'string', 'max:20000'],
+            'body_format' => ['nullable', Rule::in(['text', 'html'])],
+            'poster' => [Rule::requiredIf($request->input('type') === 'poster' && ! $announcement->poster_path), 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:20480'],
+            'audience' => ['required', Rule::in(['all', 'roles', 'users'])],
+            'role_ids' => ['required_if:audience,roles', 'array'],
+            'role_ids.*' => ['integer', 'distinct', 'exists:roles,id'],
+            'user_ids' => ['required_if:audience,users', 'array'],
+            'user_ids.*' => ['integer', 'distinct', 'exists:users,id'],
+            'starts_at' => ['nullable', 'date_format:Y-m-d'],
+            'expires_at' => ['nullable', 'date_format:Y-m-d', Rule::when($request->filled('starts_at'), ['after_or_equal:starts_at'])],
+        ]);
+        $oldPath = $announcement->poster_path;
+        $newPath = $data['type'] === 'poster' && $request->hasFile('poster') ? $request->file('poster')->store('announcements', 'local') : null;
+        $path = $data['type'] === 'poster' ? ($newPath ?? $oldPath) : null;
+        try {
+            DB::transaction(function () use ($announcement, $data, $path) {
+                $announcement->update(['title' => $data['title'], 'body' => $data['body'] ?? null, 'body_format' => $data['body_format'] ?? 'text', 'poster_path' => $path, 'audience' => $data['audience'], 'starts_at' => $data['starts_at'] ?? null, 'expires_at' => $data['expires_at'] ?? null]);
+                $announcement->roles()->sync($data['audience'] === 'roles' ? $data['role_ids'] : []);
+                $announcement->users()->sync($data['audience'] === 'users' ? $data['user_ids'] : []);
+            });
+        } catch (\Throwable $exception) {
+            if ($newPath) {
+                Storage::disk('local')->delete($newPath);
+            }
+            throw $exception;
+        }
+        if ($oldPath && $oldPath !== $path) {
+            Storage::disk('local')->delete($oldPath);
+        }
+
+        return back()->with('success', 'Pengumuman berjaya dikemas kini.');
     }
 
     public function destroy(Request $request, Announcement $announcement)

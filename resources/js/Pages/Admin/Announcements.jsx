@@ -10,6 +10,7 @@ export default function Announcements({ announcements, roles, users }) {
     const [search, setSearch] = useState('');
     const [fileKey, setFileKey] = useState(0);
     const [showCreate, setShowCreate] = useState(false);
+    const [editing, setEditing] = useState(null);
     const [posterPreview, setPosterPreview] = useState(null);
     const [posterError, setPosterError] = useState(false);
     const preview = (item) => { setPosterError(false); setPosterPreview(item); };
@@ -19,15 +20,25 @@ export default function Announcements({ announcements, roles, users }) {
     const closeCreate = () => {
         if (form.processing) return;
         setShowCreate(false);
+        setEditing(null);
         form.reset();
         form.clearErrors();
         setSearch('');
         setFileKey((key) => key + 1);
     };
     const toggle = (field, id) => form.setData(field, form.data[field].includes(id) ? form.data[field].filter((value) => value !== id) : [...form.data[field], id]);
+    const edit = (item) => {
+        form.clearErrors();
+        form.setData({ title: item.title, type: item.poster_url ? 'poster' : 'text', body: item.body || '', body_format: item.body_format || 'text', poster: null, audience: item.audience, role_ids: item.roles.map((role) => role.id), user_ids: item.users.map((user) => user.id), starts_at: item.starts_at || '', expires_at: item.expires_at || '' });
+        setEditing(item);
+        setSearch('');
+        setFileKey((key) => key + 1);
+        setShowCreate(true);
+    };
     const submit = (event) => {
         event.preventDefault();
-        form.post(route('admin.announcements.store'), { forceFormData: true, onSuccess: () => { setShowCreate(false); form.reset(); setSearch(''); setFileKey((key) => key + 1); } });
+        form.transform((data) => editing ? { ...data, _method: 'put' } : data);
+        form.post(editing ? route('admin.announcements.update', editing.id) : route('admin.announcements.store'), { forceFormData: true, preserveScroll: true, onSuccess: () => { setShowCreate(false); setEditing(null); form.reset(); setSearch(''); setFileKey((key) => key + 1); } });
     };
     const input = 'mt-1 w-full rounded-lg border-slate-300 text-sm';
 
@@ -35,13 +46,13 @@ export default function Announcements({ announcements, roles, users }) {
         <Head title="Pengumuman" />
         <div className="mx-auto max-w-7xl space-y-6 px-4">
             <div className="flex flex-wrap items-center justify-between gap-4"><div><h2 className="text-xl font-bold">Senarai pengumuman</h2><p className="mt-1 text-sm text-slate-500">Urus pengumuman teks dan poster untuk pengguna.</p></div><button type="button" onClick={() => setShowCreate(true)} className="btn-primary">Tambah pengumuman</button></div>
-            <Modal show={showCreate} onClose={closeCreate} closeable={!form.processing} title="Tambah pengumuman" animate={false}>
+            <Modal show={showCreate} onClose={closeCreate} closeable={!form.processing} title={editing ? 'Edit pengumuman' : 'Tambah pengumuman'} animate={false}>
             <form onSubmit={submit} className="max-h-[85vh] space-y-4 overflow-y-auto bg-white p-5 sm:p-6">
-                <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">Tambah pengumuman</h2><button type="button" disabled={form.processing} onClick={closeCreate} className="btn-ghost">Tutup</button></div>
+                <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">{editing ? 'Edit pengumuman' : 'Tambah pengumuman'}</h2><button type="button" disabled={form.processing} onClick={closeCreate} className="btn-ghost">Tutup</button></div>
                 <p className="text-sm text-slate-500">Teks atau poster akan dipaparkan sebagai popup kepada penerima ketika masuk halaman.</p>
                 <label className="block text-sm font-medium">Tajuk<input required maxLength={255} className={input} value={form.data.title} onChange={(e) => form.setData('title', e.target.value)} /></label>
                 <label className="block text-sm font-medium">Jenis<select className={input} value={form.data.type} onChange={(e) => form.setData('type', e.target.value)}><option value="text">Teks</option><option value="poster">Poster</option></select></label>
-                {form.data.type === 'poster' && <label className="block text-sm font-medium">Poster (JPG, PNG atau WebP, maksimum 20 MB)<input key={fileKey} type="file" required accept="image/jpeg,image/png,image/webp" className="mt-2 block w-full text-sm" onChange={(e) => form.setData('poster', e.target.files[0])} /></label>}
+                {form.data.type === 'poster' && <label className="block text-sm font-medium">Poster (JPG, PNG atau WebP, maksimum 20 MB)<input key={fileKey} type="file" required={!editing?.poster_url} accept="image/jpeg,image/png,image/webp" className="mt-2 block w-full text-sm" onChange={(e) => form.setData('poster', e.target.files[0] || null)} />{editing?.poster_url && <span className="mt-1 block text-xs text-slate-500">Biarkan kosong untuk mengekalkan poster sedia ada.</span>}</label>}
                 <div><p className="text-sm font-medium">{form.data.type === 'text' ? 'Mesej' : 'Keterangan (pilihan)'}</p><AnnouncementEditor value={form.data.body} onChange={(value) => form.setData('body', value)} disabled={form.processing} /><p className="mt-1 text-xs text-slate-500">Pilih teks untuk mengubah format atau menambah pautan.</p></div>
                 <label className="block text-sm font-medium">Penerima<select className={input} value={form.data.audience} onChange={(e) => form.setData('audience', e.target.value)}><option value="all">Semua pengguna</option><option value="roles">Mengikut peranan (role)</option><option value="users">Pengguna individu / personal</option></select></label>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -57,7 +68,7 @@ export default function Announcements({ announcements, roles, users }) {
                     })}</div>
                 </fieldset>}
                 {Object.entries(form.errors).map(([field, error]) => <p key={field} role="alert" className="text-sm text-red-600">{error}</p>)}
-                <div className="flex justify-end gap-3"><button type="button" disabled={form.processing} onClick={closeCreate} className="btn-ghost">Batal</button><button type="submit" disabled={form.processing} className="btn-primary">{form.processing ? 'Menghantar…' : 'Hantar pengumuman'}</button></div>
+                <div className="flex justify-end gap-3"><button type="button" disabled={form.processing} onClick={closeCreate} className="btn-ghost">Batal</button><button type="submit" disabled={form.processing} className="btn-primary">{form.processing ? 'Menyimpan…' : editing ? 'Simpan perubahan' : 'Hantar pengumuman'}</button></div>
             </form>
             </Modal>
             <section aria-label="Senarai pengumuman" className="overflow-hidden rounded-xl border border-green-200 bg-green-50/70">
@@ -78,6 +89,7 @@ export default function Announcements({ announcements, roles, users }) {
                             <div className="mt-4 flex flex-col justify-between gap-4 border-t border-slate-100 pt-4 lg:flex-row lg:items-center">
                                 <p className="text-xs leading-relaxed text-slate-500">Mula: <span className="font-medium text-slate-700">{formatDate(item.starts_at) || 'Serta-merta'}</span><br />Tamat: <span className="font-medium text-slate-700">{formatDate(item.expires_at) || 'Tiada tarikh tamat'}</span></p>
                                 <div className="flex flex-wrap items-center gap-2">
+                                    <button type="button" onClick={() => edit(item)} className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-xs font-semibold text-green-800 hover:bg-green-100">Edit</button>
                                     {item.poster_url && <button type="button" onClick={() => preview(item)} className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-xs font-semibold text-green-800 hover:bg-green-100">Lihat poster</button>}
                                     <button type="button" className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50" onClick={() => router.put(route('admin.announcements.update', item.id), { is_active: !item.is_active }, { preserveScroll: true })}>{item.is_active ? 'Nyahaktifkan' : 'Aktifkan'}</button>
                                     <button type="button" className="rounded-lg px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50" onClick={() => { if (confirm('Padam pengumuman ini?')) router.delete(route('admin.announcements.destroy', item.id), { preserveScroll: true }); }}>Padam</button>
