@@ -207,10 +207,10 @@ function UdmSummaryCard({ summary, onSelect }) {
                     <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Sudah cula / jumlah pemilih</p>
                     <p className={`mt-0.5 text-2xl font-black ${valueTone}`}>{fmt(summary.sudah_dicula)}<span className="text-sm font-bold text-slate-400"> / {fmt(summary.total)}</span></p>
                 </div>
-                <div className="rounded-lg bg-amber-50 px-3 py-2">
+                {summary.belum_dicula > 0 && <div className="rounded-lg bg-amber-50 px-3 py-2">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-amber-700">Belum cula</p>
                     <p className="mt-0.5 text-2xl font-black text-amber-700">{fmt(summary.belum_dicula)}</p>
-                </div>
+                </div>}
             </div>
             <div className="h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-green-500 transition-all" style={{ width: `${Math.min(100, summary.peratus_siap ?? 0)}%` }} /></div>
             <div className="flex items-center justify-between gap-2 text-[10px] font-semibold text-slate-500"><span>{fmtP(summary.peratus_siap)} siap</span><span className="text-green-700 group-hover:text-green-600">Lihat senarai -&gt;</span></div>
