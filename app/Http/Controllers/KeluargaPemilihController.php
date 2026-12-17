@@ -24,10 +24,11 @@ use Inertia\Response;
 
 class KeluargaPemilihController extends Controller
 {
-    public function index(Request $request): Response|RedirectResponse
+    public function index(Request $request): Response|RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
+            'export' => ['nullable', 'boolean'],
             'manage_family' => ['nullable', 'integer', 'min:1'],
             'cula_codes' => ['nullable', 'array', 'max:40'],
             'cula_codes.*' => ['required', 'string', Rule::in([...array_column(CulaCodes::options(), 'code'), 'belum_dicula'])],
@@ -194,7 +195,7 @@ class KeluargaPemilihController extends Controller
             ]));
         }
 
-        $families = (clone $familiesQuery)
+        $familiesWithMembers = (clone $familiesQuery)
             ->with([
                 'father' => function ($query) use ($user, $udmFilter, $localityFilter): void {
                     $this->excludeDeceasedVoters($query);
@@ -220,8 +221,21 @@ class KeluargaPemilihController extends Controller
                     $query->orderBy('pemilih_records.name');
                 },
             ])
-            ->orderByDesc('id')
-            ->paginate(12)
+            ->orderByDesc('id');
+
+        if ($request->boolean('export')) {
+            abort_unless($tabFilter === 'reviewed' && $udmFilter !== '', 422);
+
+            return response()->json([
+                'families' => $familiesWithMembers->get()->map(fn (PemilihFamily $family): array => [
+                    'id' => $family->id,
+                    'name' => $family->name,
+                    'members' => $family->members->map(fn (PemilihRecord $voter): array => $this->voterPayload($voter)),
+                ]),
+            ]);
+        }
+
+        $families = $familiesWithMembers->paginate(12)
             ->withQueryString()
             ->through(fn (PemilihFamily $family): array => [
                 'id' => $family->id,

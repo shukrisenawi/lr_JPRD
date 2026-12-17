@@ -45,6 +45,28 @@ function createKeluargaPemilihRecord(array $attributes = []): PemilihRecord
     ], $attributes));
 }
 
+it('exports all reviewed families within the selected scope without pagination', function () {
+    $user = User::factory()->withModules(['keluarga-pemilih'])->create([
+        'access_level' => 'udm', 'scope_key' => 'UDM 1',
+    ]);
+    for ($i = 0; $i < 14; $i++) {
+        $voter = createKeluargaPemilihRecord(['phone_mobile' => '01112345678', 'catatan' => 'Nota eksport']);
+        $family = PemilihFamily::query()->create(['name' => "Keluarga $i", 'reviewed_at' => now()]);
+        $family->members()->attach($voter);
+    }
+    foreach ([['UDM 2', now()], ['UDM 1', null]] as [$udm, $reviewedAt]) {
+        $voter = createKeluargaPemilihRecord(['dm' => $udm]);
+        $family = PemilihFamily::query()->create(['name' => 'Dikecualikan', 'reviewed_at' => $reviewedAt]);
+        $family->members()->attach($voter);
+    }
+    $this->actingAs($user)->getJson(route('keluarga-pemilih.index', [
+        'tab' => 'reviewed', 'udm' => 'UDM 2', 'export' => 1,
+    ]))->assertOk()->assertJsonCount(14, 'families')
+        ->assertJsonPath('families.0.members.0.dm', 'UDM 1')
+        ->assertJsonPath('families.0.members.0.phone_mobile', '01112345678')
+        ->assertJsonPath('families.0.members.0.catatan', 'Nota eksport');
+});
+
 it('creates a voter family manually, adds members, and removes a member', function () {
     $user = User::factory()->withModules(['keluarga-pemilih'])->create();
     $first = createKeluargaPemilihRecord(['name' => 'AHMAD BIN ALI']);

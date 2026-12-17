@@ -5,6 +5,7 @@ import CropModal from '@/Components/CropModal';
 import Modal from '@/Components/Modal';
 import { calculateAgeFromNoKp, familyMemberTone, sortFamilyMembers } from '@/Utils/familyMemberOrder';
 import { orderUdms } from '@/Utils/udmOrder';
+import { exportReviewedFamilies } from '@/Utils/exportReviewedFamilies';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -186,6 +187,25 @@ function FamilySection({ popup, hidden, onClose, children }) {
 }
 
 export default function KeluargaPemilihIndex({ families, managedFamily = null, unassignedVoters, stats, allStats, filters, familyTabCounts = { families: 0, reviewed: 0 }, udmSummaries: unorderedUdmSummaries, localities }) {
+    const [exporting, setExporting] = useState(false);
+    const [exportError, setExportError] = useState('');
+    const exportExcel = async () => {
+        if (exporting) return;
+        setExporting(true);
+        setExportError('');
+        try {
+            const params = new URLSearchParams({ tab: 'reviewed', udm: filters.udm, locality: filters.locality || '', q: filters.q || '', export: '1' });
+            const response = await fetch(`${route('keluarga-pemilih.index')}?${params}`, { headers: { Accept: 'application/json' } });
+            if (!response.ok) throw new Error('Eksport gagal. Sila cuba lagi.');
+            const data = await response.json();
+            if (!data.families.length) throw new Error('Tiada keluarga telah disemak untuk dieksport.');
+            await exportReviewedFamilies(data.families, filters.udm);
+        } catch (error) {
+            setExportError(error.message || 'Eksport gagal. Sila cuba lagi.');
+        } finally {
+            setExporting(false);
+        }
+    };
     const [managedFamilyId, setManagedFamilyId] = useState(null);
     const managingFamily = filters.tab === 'unassigned' && managedFamilyId && managedFamily?.id === managedFamilyId;
     const udmSummaries = orderUdms(unorderedUdmSummaries);
@@ -1202,10 +1222,12 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
                     </nav>
                 )}
 
+                {exportError && <p role="alert" className="text-xs text-rose-700">{exportError}</p>}
                 {filters.udm && (filters.tab !== 'unassigned' || managingFamily) && <FamilySection popup={managingFamily} hidden={Boolean(mode)} onClose={() => setManagedFamilyId(null)}>
                     {!managingFamily && <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                         <div><p className="label-section">{filters.tab === 'reviewed' ? 'Keluarga Telah disemak' : 'Senarai Keluarga'}</p><h3 className="mt-0.5 text-sm font-bold text-slate-900">{visibleFamilyTotal.toLocaleString('ms-MY')} keluarga{filters.udm ? ` · ${[filters.udm, filters.locality].filter(Boolean).join(' · ')}` : ` · ${allUdmLabel}`}</h3></div>
                         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+                            {filters.tab === 'reviewed' && <button type="button" onClick={exportExcel} disabled={exporting || !visibleFamilyTotal} className="btn-primary shrink-0 disabled:opacity-50">{exporting ? 'Mengeksport…' : 'Export Excel'}</button>}
                             <div className="relative w-full sm:max-w-sm">
                                 <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                                 <label htmlFor="family-member-search" className="sr-only">Cari pemilih dalam keluarga</label>
