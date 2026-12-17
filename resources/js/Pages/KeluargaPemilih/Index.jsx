@@ -1243,36 +1243,46 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
                 )}
 
                 {exportChoices && <Modal show onClose={() => !exporting && setExportChoices(null)} maxWidth="4xl" title="Pilih keluarga untuk eksport Excel">
-                    <form onSubmit={downloadSelectedFamilies} className="space-y-4 bg-white p-4 text-black [&_*]:!text-black sm:p-6">
-                        <div>
-                            <h3 className="text-sm font-bold text-slate-900">Pilih keluarga untuk eksport Excel</h3>
-                            <p className="mt-1 text-xs text-slate-500">{exportChoices.udm} · Semua keluarga dipilih secara lalai. Gunakan Shift + klik untuk pilih atau nyahpilih satu julat.</p>
+                    <form onSubmit={downloadSelectedFamilies} className="flex max-h-[85dvh] flex-col bg-white text-slate-900">
+                        <div className="flex shrink-0 items-start gap-3 border-b border-green-100 bg-green-50/70 px-4 py-5 sm:px-6">
+                            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-green-200 bg-white text-green-700"><Icon name="users" className="h-5 w-5" /></span>
+                            <div className="min-w-0 flex-1">
+                                <h3 className="text-base font-black tracking-tight text-slate-900 sm:text-lg">Eksport keluarga disemak</h3>
+                                <p className="mt-1 text-xs font-semibold text-green-800">{exportChoices.udm}</p>
+                                <p className="mt-2 text-xs leading-relaxed text-slate-600">Pilih keluarga yang ingin dimasukkan dalam fail Excel.</p>
+                            </div>
+                            <button type="button" aria-label="Tutup pilihan eksport" disabled={exporting} onClick={() => setExportChoices(null)} className="rounded-lg p-2 text-slate-600 transition hover:bg-white hover:text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-600 disabled:opacity-50"><Icon name="close" /></button>
                         </div>
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                            <p role="status" className="text-xs font-bold text-slate-700">{exportSelectedIds.size} / {exportChoices.families.length} keluarga dipilih</p>
-                            <button type="button" disabled={exporting} className="btn-ghost" onClick={() => {
+                        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-6">
+                            <p role="status" className="text-xs text-slate-600"><span className="mr-1 text-lg font-black tabular-nums text-green-800">{exportSelectedIds.size}</span> daripada {exportChoices.families.length} keluarga dipilih</p>
+                            <button type="button" disabled={exporting} className="whitespace-nowrap rounded-lg border border-green-200 bg-white px-3 py-2 text-xs font-bold text-green-800 transition hover:bg-green-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-600 disabled:opacity-50" onClick={() => {
                                 setExportSelectedIds(exportSelectedIds.size === exportChoices.families.length ? new Set() : new Set(exportChoices.families.map((family) => family.id)));
                                 exportAnchor.current = null;
                             }}>{exportSelectedIds.size === exportChoices.families.length ? 'Nyahpilih Semua' : 'Pilih Semua'}</button>
                         </div>
-                        <div className="max-h-[50vh] overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
-                            {exportChoices.families.map((family, index) => <label key={family.id} className="flex cursor-pointer items-start gap-3 bg-white p-3">
+                        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-slate-50/60 p-4 sm:px-6">
+                            {exportChoices.families.map((family, index) => <label key={family.id} className={`flex cursor-pointer items-start gap-3 rounded-xl border bg-white p-3.5 transition focus-within:ring-2 focus-within:ring-green-500 ${exportSelectedIds.has(family.id) ? 'border-green-300 shadow-sm shadow-green-100/50' : 'border-slate-200 hover:border-green-300'}`}>
                                 <input type="checkbox" checked={exportSelectedIds.has(family.id)} disabled={exporting} onChange={() => {}} onClick={(event) => {
                                     const checked = event.currentTarget.checked;
                                     const anchor = exportAnchor.current;
                                     setExportSelectedIds((current) => selectExportFamilyRange(exportChoices.families, current, index, anchor, checked, event.shiftKey));
                                     exportAnchor.current = index;
-                                }} className="mt-0.5 rounded border-slate-300 text-green-600 focus:ring-green-500" />
-                                <span className="min-w-0 text-xs">
-                                    <span className="block font-bold text-slate-900">{index + 1}. {family.name || 'Keluarga'} <span className="font-normal text-slate-500">· {family.members.length} ahli</span></span>
-                                    <span className="mt-1 block break-words text-slate-600">{sortFamilyMembers(family.members).map((member) => member.name || 'Nama tiada').join(' · ')}</span>
+                                }} className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-green-600 focus:ring-green-500" />
+                                <span className="min-w-0 flex-1 text-xs">
+                                    <span className="flex flex-wrap items-center justify-between gap-2"><span className="font-bold leading-relaxed text-slate-900"><span className="mr-2 font-medium tabular-nums text-slate-500">{String(index + 1).padStart(2, '0')}</span>{family.name || 'Keluarga'}</span><span className="rounded-md bg-green-50 px-2 py-1 text-[10px] font-bold text-green-800">{family.members.length} ahli</span></span>
+                                    <span className="mt-1.5 block break-words text-[11px] leading-relaxed text-slate-600">{sortFamilyMembers(family.members).map((member) => member.name || 'Nama tiada').join(' · ')}</span>
                                 </span>
                             </label>)}
                         </div>
-                        {exportError && <p role="alert" className="text-xs text-rose-700">{exportError}</p>}
-                        <div className="flex justify-end gap-2">
-                            <button type="button" disabled={exporting} onClick={() => setExportChoices(null)} className="btn-ghost">Batal</button>
-                            <button type="submit" disabled={exporting || !exportSelectedIds.size} className="btn-primary disabled:opacity-50">{exporting ? 'Mengeksport…' : `Export Excel (${exportSelectedIds.size} keluarga)`}</button>
+                        <div className="shrink-0 space-y-3 border-t border-slate-200 bg-white px-4 py-4 sm:px-6">
+                            {exportError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-800">{exportError}</p>}
+                            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                                <p className="text-[11px] leading-relaxed text-slate-600"><kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-semibold text-slate-800">Shift</kbd> + klik untuk pilih satu julat.<br /><span className="mt-1 inline-block text-slate-500">Excel · A4 melintang · Mengikut keluarga</span></p>
+                                <div className="flex items-center justify-end gap-2">
+                                    <button type="button" disabled={exporting} onClick={() => setExportChoices(null)} className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50">Batal</button>
+                                    <button type="submit" disabled={exporting || !exportSelectedIds.size} className="whitespace-nowrap rounded-lg bg-green-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-green-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-600 disabled:cursor-not-allowed disabled:opacity-50">{exporting ? 'Mengeksport…' : `Export Excel (${exportSelectedIds.size})`}</button>
+                                </div>
+                            </div>
                         </div>
                     </form>
                 </Modal>}
