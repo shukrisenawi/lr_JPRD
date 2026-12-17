@@ -3,10 +3,10 @@ import { createReviewedFamiliesWorkbook } from '../../resources/js/Utils/exportR
 
 const families = [
     { members: [
-        { name: 'Anak', no_kp: '000101020002', locality: 'LOKALITI A', phone_mobile: '+601112345678' },
+        { name: 'Anak', no_kp: '000101020002', locality: 'LOKALITI A', phone_mobile: '+601112345678', cula_code: '?' },
         { name: 'Ibu', no_kp: '600101020002', no_rumah: '001', address: 'Alamat panjang '.repeat(20), catatan: '=SUM(A1:A2)' },
     ] },
-    { members: [{ name: 'Keluarga kedua', no_kp: '700101020001' }] },
+    { members: [{ name: 'Keluarga kedua', no_kp: '700101020001', cula_code: '2' }] },
 ];
 const workbook = await createReviewedFamiliesWorkbook(families);
 const sheet = workbook.worksheets[0];
@@ -26,6 +26,8 @@ assert.equal(sheet.getCell('C4').value, '001');
 assert.equal(sheet.getCell('D5').value, '000101020002');
 assert.equal(sheet.getCell('I5').value, '011-12345678');
 assert.equal(sheet.getCell('I4').value, '');
+assert.equal(sheet.getCell('F5').value, '');
+assert.equal(sheet.getCell('F6').value, '2');
 assert.equal(sheet.getCell('G4').value, '=SUM(A1:A2)');
 assert.equal(sheet.getCell('G4').type, 3);
 assert.equal(sheet.getCell('J4').value, '');

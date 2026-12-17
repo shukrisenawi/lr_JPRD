@@ -38,7 +38,7 @@ export async function createReviewedFamiliesWorkbook(families) {
             const phone = digits.startsWith('60') ? `0${digits.slice(2)}` : digits;
             return [
                 ++bil, voter.locality || '', voter.no_rumah || '', voter.no_kp || '', voter.name || '',
-                voter.cula_code || '', voter.catatan || '', voter.address || '',
+                String(voter.cula_code ?? '').trim() === '?' ? '' : (voter.cula_code || ''), voter.catatan || '', voter.address || '',
                 /^0\d{9,10}$/.test(phone) ? `${phone.slice(0, 3)}-${phone.slice(3)}` : String(voter.phone_mobile || ''), '',
             ];
         });
