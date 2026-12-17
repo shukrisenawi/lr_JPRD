@@ -71,13 +71,15 @@ function locationLabel(voter) {
 
 function VoterPhone({ voter }) {
     const phone = String(voter.phone_mobile ?? '').trim();
+    if (!phone) return null;
+
     const digits = phone.replace(/\D/g, '');
     const normalized = digits.startsWith('60') ? `0${digits.slice(2)}` : digits;
     const formatted = /^0\d{9,10}$/.test(normalized)
         ? `${normalized.slice(0, 3)}-${normalized.slice(3)}`
         : phone;
 
-    return <span className="mt-0.5 block break-words text-[10px] text-slate-500">No. HP: {formatted || 'Tiada'}</span>;
+    return <span className="mt-0.5 block break-words text-[10px] text-slate-500">No. HP: {formatted}</span>;
 }
 
 const GREEN_CULA_CODES = new Set(['2']);
