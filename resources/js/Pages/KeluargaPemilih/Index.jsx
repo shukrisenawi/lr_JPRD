@@ -1243,7 +1243,7 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
                 )}
 
                 {exportChoices && <Modal show onClose={() => !exporting && setExportChoices(null)} maxWidth="4xl" title="Pilih keluarga untuk eksport Excel">
-                    <form onSubmit={downloadSelectedFamilies} className="space-y-4 p-4 sm:p-6">
+                    <form onSubmit={downloadSelectedFamilies} className="space-y-4 bg-white p-4 text-black [&_*]:!text-black sm:p-6">
                         <div>
                             <h3 className="text-sm font-bold text-slate-900">Pilih keluarga untuk eksport Excel</h3>
                             <p className="mt-1 text-xs text-slate-500">{exportChoices.udm} · Semua keluarga dipilih secara lalai. Gunakan Shift + klik untuk pilih atau nyahpilih satu julat.</p>
@@ -1256,7 +1256,7 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
                             }}>{exportSelectedIds.size === exportChoices.families.length ? 'Nyahpilih Semua' : 'Pilih Semua'}</button>
                         </div>
                         <div className="max-h-[50vh] overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
-                            {exportChoices.families.map((family, index) => <label key={family.id} className={`flex cursor-pointer items-start gap-3 p-3 ${exportSelectedIds.has(family.id) ? 'bg-green-50' : 'bg-white'}`}>
+                            {exportChoices.families.map((family, index) => <label key={family.id} className="flex cursor-pointer items-start gap-3 bg-white p-3">
                                 <input type="checkbox" checked={exportSelectedIds.has(family.id)} disabled={exporting} onChange={() => {}} onClick={(event) => {
                                     const checked = event.currentTarget.checked;
                                     const anchor = exportAnchor.current;
