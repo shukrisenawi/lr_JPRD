@@ -6,6 +6,7 @@ import Modal from '@/Components/Modal';
 import { calculateAgeFromNoKp, familyMemberTone, sortFamilyMembers } from '@/Utils/familyMemberOrder';
 import { orderUdms } from '@/Utils/udmOrder';
 import { exportReviewedFamilies } from '@/Utils/exportReviewedFamilies';
+import { selectExportFamilyRange } from '@/Utils/familyExportSelection';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -189,6 +190,9 @@ function FamilySection({ popup, hidden, onClose, children }) {
 export default function KeluargaPemilihIndex({ families, managedFamily = null, unassignedVoters, stats, allStats, filters, familyTabCounts = { families: 0, reviewed: 0 }, udmSummaries: unorderedUdmSummaries, localities }) {
     const [exporting, setExporting] = useState(false);
     const [exportError, setExportError] = useState('');
+    const [exportChoices, setExportChoices] = useState(null);
+    const [exportSelectedIds, setExportSelectedIds] = useState(new Set());
+    const exportAnchor = useRef(null);
     const exportExcel = async () => {
         if (exporting) return;
         setExporting(true);
@@ -199,7 +203,23 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
             if (!response.ok) throw new Error('Eksport gagal. Sila cuba lagi.');
             const data = await response.json();
             if (!data.families.length) throw new Error('Tiada keluarga telah disemak untuk dieksport.');
-            await exportReviewedFamilies(data.families, filters.udm);
+            setExportChoices({ families: data.families, udm: filters.udm });
+            setExportSelectedIds(new Set(data.families.map((family) => family.id)));
+            exportAnchor.current = null;
+        } catch (error) {
+            setExportError(error.message || 'Eksport gagal. Sila cuba lagi.');
+        } finally {
+            setExporting(false);
+        }
+    };
+    const downloadSelectedFamilies = async (event) => {
+        event.preventDefault();
+        if (exporting || !exportChoices || !exportSelectedIds.size) return;
+        setExporting(true);
+        setExportError('');
+        try {
+            await exportReviewedFamilies(exportChoices.families.filter((family) => exportSelectedIds.has(family.id)), exportChoices.udm);
+            setExportChoices(null);
         } catch (error) {
             setExportError(error.message || 'Eksport gagal. Sila cuba lagi.');
         } finally {
@@ -1222,7 +1242,41 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
                     </nav>
                 )}
 
-                {exportError && <p role="alert" className="text-xs text-rose-700">{exportError}</p>}
+                {exportChoices && <Modal show onClose={() => !exporting && setExportChoices(null)} maxWidth="4xl" title="Pilih keluarga untuk eksport Excel">
+                    <form onSubmit={downloadSelectedFamilies} className="space-y-4 p-4 sm:p-6">
+                        <div>
+                            <h3 className="text-sm font-bold text-slate-900">Pilih keluarga untuk eksport Excel</h3>
+                            <p className="mt-1 text-xs text-slate-500">{exportChoices.udm} · Semua keluarga dipilih secara lalai. Gunakan Shift + klik untuk pilih atau nyahpilih satu julat.</p>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p role="status" className="text-xs font-bold text-slate-700">{exportSelectedIds.size} / {exportChoices.families.length} keluarga dipilih</p>
+                            <button type="button" disabled={exporting} className="btn-ghost" onClick={() => {
+                                setExportSelectedIds(exportSelectedIds.size === exportChoices.families.length ? new Set() : new Set(exportChoices.families.map((family) => family.id)));
+                                exportAnchor.current = null;
+                            }}>{exportSelectedIds.size === exportChoices.families.length ? 'Nyahpilih Semua' : 'Pilih Semua'}</button>
+                        </div>
+                        <div className="max-h-[50vh] overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
+                            {exportChoices.families.map((family, index) => <label key={family.id} className={`flex cursor-pointer items-start gap-3 p-3 ${exportSelectedIds.has(family.id) ? 'bg-green-50' : 'bg-white'}`}>
+                                <input type="checkbox" checked={exportSelectedIds.has(family.id)} disabled={exporting} onChange={() => {}} onClick={(event) => {
+                                    const checked = event.currentTarget.checked;
+                                    const anchor = exportAnchor.current;
+                                    setExportSelectedIds((current) => selectExportFamilyRange(exportChoices.families, current, index, anchor, checked, event.shiftKey));
+                                    exportAnchor.current = index;
+                                }} className="mt-0.5 rounded border-slate-300 text-green-600 focus:ring-green-500" />
+                                <span className="min-w-0 text-xs">
+                                    <span className="block font-bold text-slate-900">{index + 1}. {family.name || 'Keluarga'} <span className="font-normal text-slate-500">· {family.members.length} ahli</span></span>
+                                    <span className="mt-1 block break-words text-slate-600">{sortFamilyMembers(family.members).map((member) => member.name || 'Nama tiada').join(' · ')}</span>
+                                </span>
+                            </label>)}
+                        </div>
+                        {exportError && <p role="alert" className="text-xs text-rose-700">{exportError}</p>}
+                        <div className="flex justify-end gap-2">
+                            <button type="button" disabled={exporting} onClick={() => setExportChoices(null)} className="btn-ghost">Batal</button>
+                            <button type="submit" disabled={exporting || !exportSelectedIds.size} className="btn-primary disabled:opacity-50">{exporting ? 'Mengeksport…' : `Export Excel (${exportSelectedIds.size} keluarga)`}</button>
+                        </div>
+                    </form>
+                </Modal>}
+                {exportError && !exportChoices && <p role="alert" className="text-xs text-rose-700">{exportError}</p>}
                 {filters.udm && (filters.tab !== 'unassigned' || managingFamily) && <FamilySection popup={managingFamily} hidden={Boolean(mode)} onClose={() => setManagedFamilyId(null)}>
                     {!managingFamily && <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                         <div><p className="label-section">{filters.tab === 'reviewed' ? 'Keluarga Telah disemak' : 'Senarai Keluarga'}</p><h3 className="mt-0.5 text-sm font-bold text-slate-900">{visibleFamilyTotal.toLocaleString('ms-MY')} keluarga{filters.udm ? ` · ${[filters.udm, filters.locality].filter(Boolean).join(' · ')}` : ` · ${allUdmLabel}`}</h3></div>
