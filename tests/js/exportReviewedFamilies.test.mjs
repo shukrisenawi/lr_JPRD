@@ -15,6 +15,7 @@ assert.equal(sheet.pageSetup.orientation, 'landscape');
 assert.equal(sheet.pageSetup.fitToWidth, 1);
 assert.equal(sheet.pageSetup.fitToHeight, 0);
 assert.equal(sheet.pageSetup.printTitlesRow, '1:3');
+assert.equal(sheet.rowBreaks.length, 0);
 assert.equal(sheet.getCell('A1').value, 'TARIKH & DUN : ________________');
 assert.match(sheet.getCell('A2').value, /^NAMA & NO TELEFON PETUGAS : _+$/);
 assert.deepEqual(sheet.getRow(3).values.slice(1), ['Bil', 'Nama Lokaliti', 'No. Rumah', 'No. K/P (Baru)', 'Nama Pemilih', 'Kod Cula', 'Catatan', 'Alamat Kediaman', 'Tel. Bimbit', 'Kad Rumah']);

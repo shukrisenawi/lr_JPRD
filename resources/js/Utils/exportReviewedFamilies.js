@@ -32,8 +32,6 @@ export async function createReviewedFamiliesWorkbook(families) {
         cell.border = Object.fromEntries(['top', 'bottom', 'left', 'right'].map((edge) => [edge, { style: 'thin', color: { argb: 'FF64748B' } }]));
     });
     let bil = 0;
-    let pageHeight = 0;
-    const bodyHeight = 405;
     for (const [familyIndex, family] of families.entries()) {
         const rows = sortFamilyMembers(family.members).map((voter) => {
             const digits = String(voter.phone_mobile || '').replace(/\D/g, '');
@@ -48,19 +46,9 @@ export async function createReviewedFamiliesWorkbook(families) {
             const lines = String(value).split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / Math.max(1, widths[index] - 3))), 0);
             return lines * 15 + 10;
         })));
-        const familyHeight = heights.reduce((sum, height) => sum + height, 0);
-        if (pageHeight && pageHeight + familyHeight > bodyHeight) {
-            sheet.getRow(sheet.rowCount).addPageBreak();
-            pageHeight = 0;
-        }
         rows.forEach((values, index) => {
-            if (pageHeight && pageHeight + heights[index] > bodyHeight) {
-                sheet.getRow(sheet.rowCount).addPageBreak();
-                pageHeight = 0;
-            }
             const row = sheet.addRow(values);
             row.height = heights[index];
-            pageHeight += row.height;
             row.eachCell({ includeEmpty: true }, (cell, column) => {
                 cell.font = { name: 'Arial', size: 11 };
                 cell.alignment = { vertical: 'middle', horizontal: [1, 3, 4, 6, 9, 10].includes(column) ? 'center' : 'left', wrapText: true };
