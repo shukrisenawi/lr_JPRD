@@ -69,6 +69,10 @@ function locationLabel(voter) {
     return [voter.dm, voter.locality].filter(Boolean).join(' / ');
 }
 
+function VoterPhone({ voter }) {
+    return <span className="mt-0.5 block break-words text-[10px] text-slate-500">No. HP: {voter.phone_mobile?.trim() || 'Tiada'}</span>;
+}
+
 const GREEN_CULA_CODES = new Set(['2']);
 const FAMILY_MEMBER_TONES = {
     pink: { row: 'bg-pink-50/70', name: 'text-pink-900', age: 'bg-pink-100 text-pink-800' },
@@ -1054,6 +1058,7 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
                                                     {voter.match_reasons.map((reason) => <span key={reason} className="rounded border border-green-200 bg-green-50 px-1.5 py-0.5 text-[9px] font-bold text-green-800">{reason}</span>)}
                                                 </span>
                                                 <span className="mt-1 block truncate text-[10px] text-slate-500">{[locationLabel(voter), voter.address].filter(Boolean).join(' · ') || 'Alamat tiada'}</span>
+                                                <VoterPhone voter={voter} />
                                             </label>
                                             {voter.match_score >= 80 && <span className="shrink-0 rounded-full bg-green-100 px-2 py-0.5 text-[9px] font-black text-green-800">Padanan kuat</span>}
                                         </div>
@@ -1348,6 +1353,7 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
                                                      <div className="min-w-0 flex-1">
                                                           <p className={`flex flex-wrap items-center gap-1.5 text-xs font-bold ${tone.name}`}><span className="truncate">{voter.name || 'Nama tiada'}</span>{isFather && <span className="rounded-full bg-green-100 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-green-800">Ayah</span>}{age !== null && <span title="Umur berdasarkan No. KP" className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${tone.age}`}>{age} tahun</span>}</p>
                                                           <p className="mt-0.5 text-[10px] text-slate-500">{[voter.no_kp, voter.no_rumah ? `Rumah ${voter.no_rumah}` : null, locationLabel(voter)].filter(Boolean).join(' · ') || 'Maklumat alamat tiada'}</p>
+                                                          <VoterPhone voter={voter} />
                                                           {voter.address && <p className="mt-0.5 truncate text-[10px] text-slate-500">{voter.address}</p>}
                                                           {voter.catatan && <p className="mt-1 break-words rounded-md bg-amber-50 px-2 py-1 text-[10px] text-amber-800"><span className="font-bold">Catatan:</span> {voter.catatan}</p>}
                                                           {avatarErrors[voter.id] && <p role="alert" className="mt-1 text-[10px] font-semibold text-rose-700">{avatarErrors[voter.id]}</p>}
@@ -1480,6 +1486,7 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
                                          <div className="min-w-0">
                                              <p className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-slate-900"><span className="truncate">{voter.name || 'Nama tiada'}</span>{age !== null && <span title="Umur berdasarkan No. KP" className="rounded-full bg-sky-50 px-1.5 py-0.5 text-[9px] font-bold text-sky-700">{age} tahun</span>}</p>
                                               <p className="mt-0.5 text-[10px] text-slate-500">{[voter.no_kp, voter.no_rumah ? `Rumah ${voter.no_rumah}` : null, locationLabel(voter)].filter(Boolean).join(' · ') || 'Maklumat alamat tiada'}</p>
+                                              <VoterPhone voter={voter} />
                                               {voter.address && <p className="truncate text-[10px] text-slate-500">{voter.address}</p>}
                                               {voter.catatan && <p className="mt-1 break-words rounded-md bg-amber-50 px-2 py-1 text-[10px] text-amber-800"><span className="font-bold">Catatan:</span> {voter.catatan}</p>}
                                               {avatarErrors[voter.id] && <p role="alert" className="mt-1 text-[10px] font-semibold text-rose-700">{avatarErrors[voter.id]}</p>}
