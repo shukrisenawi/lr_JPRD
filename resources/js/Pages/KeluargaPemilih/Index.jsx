@@ -267,6 +267,8 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
     const [addressFamilyId, setAddressFamilyId] = useState(null);
     const [addressValue, setAddressValue] = useState('');
     const [addressProcessing, setAddressProcessing] = useState(false);
+    const [remarkDraft, setRemarkDraft] = useState(null);
+    const [savingRemark, setSavingRemark] = useState(false);
     const [fatherProcessingId, setFatherProcessingId] = useState(null);
     const [fatherOverrides, setFatherOverrides] = useState({});
     const [fatherErrors, setFatherErrors] = useState({});
@@ -1401,6 +1403,33 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
                                                         <button type="button" disabled={addressProcessing} onClick={() => { setAddressFamilyId(family.id); setAddressValue(family.address || ''); }} className="mt-1 text-xs font-semibold text-green-700 hover:underline">{family.address ? 'Sunting alamat' : 'Tambah alamat'}</button>
                                                     </div>
                                                 )}
+                                                {!managingFamily && isReviewedTab && (remarkDraft?.id === family.id ? (
+                                                    <form className="mt-2 space-y-2" onSubmit={(event) => {
+                                                        event.preventDefault();
+                                                        if (savingRemark) return;
+                                                        router.put(route('keluarga-pemilih.remark.update', family.id), { ...currentRouteFilters(), remark: remarkDraft.text }, {
+                                                            preserveScroll: true,
+                                                            onStart: () => setSavingRemark(true),
+                                                            onFinish: () => setSavingRemark(false),
+                                                            onSuccess: () => setRemarkDraft(null),
+                                                        });
+                                                    }}>
+                                                        <label className="block text-xs font-semibold text-slate-700">
+                                                            Catatan keluarga
+                                                            <textarea autoFocus rows={3} maxLength={2000} disabled={savingRemark} className="input-field mt-1 w-full text-xs" value={remarkDraft.text} onChange={(event) => setRemarkDraft({ id: family.id, text: event.target.value })} />
+                                                        </label>
+                                                        {errors.remark && <p role="alert" className="text-xs text-rose-700">{errors.remark}</p>}
+                                                        <div className="flex gap-2">
+                                                            <button type="submit" disabled={savingRemark} className="btn-ghost text-green-800">{savingRemark ? 'Menyimpan…' : 'Simpan catatan'}</button>
+                                                            <button type="button" disabled={savingRemark} onClick={() => setRemarkDraft(null)} className="btn-ghost">Batal</button>
+                                                        </div>
+                                                    </form>
+                                                ) : (
+                                                    <div className="mt-2 text-xs">
+                                                        {family.remark && <p className="whitespace-pre-wrap break-words text-slate-700"><strong>Catatan: </strong>{family.remark}</p>}
+                                                        <button type="button" disabled={savingRemark} className="mt-1 font-semibold text-green-700 hover:underline" onClick={() => setRemarkDraft({ id: family.id, text: family.remark || '' })}>{family.remark ? 'Sunting catatan' : 'Tambah catatan'}</button>
+                                                    </div>
+                                                ))}
                                             </div>
                                             <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
                                             <button type="button" onClick={() => startAddingToFamily({ ...family, name: familyName, members })} aria-label="Tambah ahli" title="Tambah ahli" className="btn-ghost inline-flex shrink-0 items-center justify-center border-green-200 text-green-800"><Icon name="plus" /></button>

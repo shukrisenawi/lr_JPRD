@@ -245,6 +245,7 @@ class KeluargaPemilihController extends Controller
                 'father_name' => $family->father?->name,
                 'reviewed_at' => $family->reviewed_at,
                 'reviewed_by' => $family->reviewed_by,
+                'remark' => $family->reviewed_at ? $family->remark : null,
                 'created_at' => $family->created_at,
                 'members' => $family->members->map(fn (PemilihRecord $voter): array => $this->voterPayload($voter)),
                 'member_count' => $family->members->count(),
@@ -457,6 +458,22 @@ class KeluargaPemilihController extends Controller
         return redirect()
             ->route('keluarga-pemilih.index', $this->filterRouteParams($validated))
             ->with('success', 'Alamat keluarga berjaya dikemaskini.');
+    }
+
+    public function updateRemark(Request $request, PemilihFamily $pemilihFamily): RedirectResponse
+    {
+        $validated = $request->validate([
+            'remark' => ['present', 'nullable', 'string', 'max:2000'],
+            ...$this->routeFilterRules(),
+        ]);
+        $family = $this->visibleFamilyQuery($request->user())
+            ->whereNotNull('reviewed_at')
+            ->findOrFail($pemilihFamily->id);
+        $family->update(['remark' => $validated['remark']]);
+
+        return redirect()
+            ->route('keluarga-pemilih.index', $this->filterRouteParams($validated))
+            ->with('success', 'Catatan keluarga disimpan.');
     }
 
     public function updateReview(Request $request, PemilihFamily $pemilihFamily): RedirectResponse|JsonResponse

@@ -11,6 +11,7 @@ class PemilihFamily extends Model
     protected $fillable = [
         'name',
         'address',
+        'remark',
         'created_by',
         'father_pemilih_record_id',
         'reviewed_at',

@@ -481,6 +481,10 @@ it('confirms a family without redirecting JSON requests and supports cancelling 
         ->assertOk()
         ->assertJsonPath('message', 'Keluarga berjaya disahkan.');
 
+    $remarkUrl = route('keluarga-pemilih.remark.update', $familyId);
+    $this->put($remarkUrl, ['remark' => 'Semak alamat', 'tab' => 'reviewed', 'udm' => 'UDM 1'])
+        ->assertRedirect(route('keluarga-pemilih.index', ['udm' => 'UDM 1', 'tab' => 'reviewed']));
+
     $this->assertDatabaseHas('pemilih_families', [
         'id' => $familyId,
         'reviewed_by' => $user->id,
@@ -501,7 +505,11 @@ it('confirms a family without redirecting JSON requests and supports cancelling 
             ->where('families.total', 1)
             ->where('familyTabCounts.families', 0)
             ->where('familyTabCounts.reviewed', 1)
+            ->where('families.data.0.remark', 'Semak alamat')
             ->where('families.data.0.reviewed_by', $user->id));
+
+    $this->put($remarkUrl, ['remark' => ''])->assertRedirect();
+    $this->assertDatabaseHas('pemilih_families', ['id' => $familyId, 'remark' => null]);
 
     $this->actingAs($user)
         ->put(route('keluarga-pemilih.review', $familyId), [
@@ -510,6 +518,8 @@ it('confirms a family without redirecting JSON requests and supports cancelling 
             'tab' => 'reviewed',
         ])
         ->assertRedirect(route('keluarga-pemilih.index', ['udm' => 'UDM 1', 'tab' => 'families']));
+
+    $this->put($remarkUrl, ['remark' => 'Ujian'])->assertNotFound();
 
     $this->assertDatabaseHas('pemilih_families', [
         'id' => $familyId,
