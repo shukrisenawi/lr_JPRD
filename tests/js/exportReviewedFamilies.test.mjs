@@ -43,4 +43,5 @@ assert.equal(restored.worksheets[0].getCell('K4').value, 'Nota keluarga');
 assert.equal(restored.worksheets[0].getCell('K5').value, 'Nota keluarga');
 assert.equal(restored.worksheets[0].getCell('K6').value, '');
 assert.equal(restored.worksheets[0].pageSetup.printArea, 'A1:K6');
+assert.ok(!restored.worksheets[0].headerFooter?.oddFooter);
 console.log('Ujian eksport Excel lulus: susunan umur, kumpulan keluarga, data teks dan tetapan cetakan.');

@@ -10,7 +10,7 @@ export async function createReviewedFamiliesWorkbook(families) {
             printTitlesRow: '1:3', horizontalCentered: true,
             margins: { left: 0.25, right: 0.25, top: 0.3, bottom: 0.35, header: 0.1, footer: 0.15 },
         },
-        headerFooter: { oddFooter: '&L Keluarga Telah Disemak&R Halaman &P / &N' },
+        headerFooter: { oddFooter: '' },
     });
     const widths = [5, 19, 9, 17, 30, 9, 22, 34, 17, 10, 28];
     sheet.columns = widths.map((width) => ({ width }));
