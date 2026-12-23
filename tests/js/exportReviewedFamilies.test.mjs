@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createReviewedFamiliesWorkbook } from '../../resources/js/Utils/exportReviewedFamilies.js';
 
 const families = [
-    { members: [
+    { remark: 'Nota keluarga', members: [
         { name: 'Anak', no_kp: '000101020002', locality: 'LOKALITI A', phone_mobile: '+601112345678', cula_code: '?' },
         { name: 'Ibu', no_kp: '600101020002', no_rumah: '001', address: 'Alamat panjang '.repeat(20), catatan: '=SUM(A1:A2)' },
     ] },
@@ -18,7 +18,7 @@ assert.equal(sheet.pageSetup.printTitlesRow, '1:3');
 assert.equal(sheet.rowBreaks.length, 0);
 assert.equal(sheet.getCell('A1').value, 'TARIKH & DUN : ________________');
 assert.match(sheet.getCell('A2').value, /^NAMA & NO TELEFON PETUGAS : _+$/);
-assert.deepEqual(sheet.getRow(3).values.slice(1), ['Bil', 'Nama Lokaliti', 'No. Rumah', 'No. K/P (Baru)', 'Nama Pemilih', 'Kod Cula', 'Catatan', 'Alamat Kediaman', 'Tel. Bimbit', 'Kad Rumah']);
+assert.deepEqual(sheet.getRow(3).values.slice(1), ['Bil', 'Nama Lokaliti', 'No. Rumah', 'No. K/P (Baru)', 'Nama Pemilih', 'Kod Cula', 'Catatan', 'Alamat Kediaman', 'Tel. Bimbit', 'Kad Rumah', 'Remark']);
 assert.equal(sheet.getCell('E4').value, 'Ibu');
 assert.equal(sheet.getCell('E5').value, 'Anak');
 assert.equal(sheet.getCell('E6').value, 'Keluarga kedua');
@@ -39,5 +39,8 @@ const buffer = await workbook.xlsx.writeBuffer();
 const restored = new workbook.constructor();
 await restored.xlsx.load(buffer);
 assert.equal(restored.worksheets[0].getCell('D5').value, '000101020002');
-assert.equal(restored.worksheets[0].pageSetup.printArea, 'A1:J6');
+assert.equal(restored.worksheets[0].getCell('K4').value, 'Nota keluarga');
+assert.equal(restored.worksheets[0].getCell('K5').value, 'Nota keluarga');
+assert.equal(restored.worksheets[0].getCell('K6').value, '');
+assert.equal(restored.worksheets[0].pageSetup.printArea, 'A1:K6');
 console.log('Ujian eksport Excel lulus: susunan umur, kumpulan keluarga, data teks dan tetapan cetakan.');

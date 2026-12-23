@@ -230,6 +230,7 @@ class KeluargaPemilihController extends Controller
                 'families' => $familiesWithMembers->get()->map(fn (PemilihFamily $family): array => [
                     'id' => $family->id,
                     'name' => $family->name,
+                    'remark' => $family->remark,
                     'members' => $family->members->map(fn (PemilihRecord $voter): array => $this->voterPayload($voter)),
                 ]),
             ]);

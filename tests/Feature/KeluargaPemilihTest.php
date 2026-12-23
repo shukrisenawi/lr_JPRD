@@ -51,7 +51,7 @@ it('exports all reviewed families within the selected scope without pagination',
     ]);
     for ($i = 0; $i < 14; $i++) {
         $voter = createKeluargaPemilihRecord(['phone_mobile' => '01112345678', 'catatan' => 'Nota eksport']);
-        $family = PemilihFamily::query()->create(['name' => "Keluarga $i", 'reviewed_at' => now()]);
+        $family = PemilihFamily::query()->create(['name' => "Keluarga $i", 'reviewed_at' => now(), 'remark' => 'Nota keluarga']);
         $family->members()->attach($voter);
     }
     foreach ([['UDM 2', now()], ['UDM 1', null]] as [$udm, $reviewedAt]) {
@@ -62,6 +62,7 @@ it('exports all reviewed families within the selected scope without pagination',
     $this->actingAs($user)->getJson(route('keluarga-pemilih.index', [
         'tab' => 'reviewed', 'udm' => 'UDM 2', 'export' => 1,
     ]))->assertOk()->assertJsonCount(14, 'families')
+        ->assertJsonPath('families.0.remark', 'Nota keluarga')
         ->assertJsonPath('families.0.members.0.dm', 'UDM 1')
         ->assertJsonPath('families.0.members.0.phone_mobile', '01112345678')
         ->assertJsonPath('families.0.members.0.catatan', 'Nota eksport');

@@ -12,18 +12,18 @@ export async function createReviewedFamiliesWorkbook(families) {
         },
         headerFooter: { oddFooter: '&L Keluarga Telah Disemak&R Halaman &P / &N' },
     });
-    const widths = [5, 19, 9, 17, 30, 9, 22, 34, 17, 10];
+    const widths = [5, 19, 9, 17, 30, 9, 22, 34, 17, 10, 28];
     sheet.columns = widths.map((width) => ({ width }));
-    sheet.mergeCells('A1:J1');
+    sheet.mergeCells('A1:K1');
     sheet.getCell('A1').value = 'TARIKH & DUN : ________________';
-    sheet.mergeCells('A2:J2');
+    sheet.mergeCells('A2:K2');
     sheet.getCell('A2').value = 'NAMA & NO TELEFON PETUGAS : __________________________________________________';
     for (const number of [1, 2]) {
         sheet.getRow(number).height = 27;
         sheet.getCell(`A${number}`).font = { name: 'Arial', size: 12, bold: true };
         sheet.getCell(`A${number}`).alignment = { vertical: 'middle' };
     }
-    const header = sheet.addRow(['Bil', 'Nama Lokaliti', 'No. Rumah', 'No. K/P (Baru)', 'Nama Pemilih', 'Kod Cula', 'Catatan', 'Alamat Kediaman', 'Tel. Bimbit', 'Kad Rumah']);
+    const header = sheet.addRow(['Bil', 'Nama Lokaliti', 'No. Rumah', 'No. K/P (Baru)', 'Nama Pemilih', 'Kod Cula', 'Catatan', 'Alamat Kediaman', 'Tel. Bimbit', 'Kad Rumah', 'Remark']);
     header.height = 32;
     header.eachCell((cell) => {
         cell.font = { name: 'Arial', size: 11, bold: true };
@@ -40,6 +40,7 @@ export async function createReviewedFamiliesWorkbook(families) {
                 ++bil, voter.locality || '', voter.no_rumah || '', voter.no_kp || '', voter.name || '',
                 String(voter.cula_code ?? '').trim() === '?' ? '' : (voter.cula_code || ''), voter.catatan || '', voter.address || '',
                 /^0\d{9,10}$/.test(phone) ? `${phone.slice(0, 3)}-${phone.slice(3)}` : String(voter.phone_mobile || ''), '',
+                family.remark || '',
             ];
         });
         const heights = rows.map((values) => Math.max(34, ...values.map((value, index) => {
@@ -63,7 +64,7 @@ export async function createReviewedFamiliesWorkbook(families) {
             });
         });
     }
-    sheet.pageSetup.printArea = `A1:J${sheet.rowCount}`;
+    sheet.pageSetup.printArea = `A1:K${sheet.rowCount}`;
     return workbook;
 }
 
