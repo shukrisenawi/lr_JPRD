@@ -12,8 +12,7 @@ export async function createReviewedFamiliesWorkbook(families, { includeRemark =
         },
         headerFooter: { oddFooter: '' },
     });
-    const widths = [5, 19, 9, 17, 30, 9, 22, 34, 17, 10, 28];
-    if (!includeRemark) widths.pop();
+    const widths = [5, 19, 17, 30, 9, 34, 17, 10, ...(includeRemark ? [28] : []), 9, 22];
     const lastColumn = includeRemark ? 'K' : 'J';
     sheet.columns = widths.map((width) => ({ width }));
     sheet.mergeCells(`A1:${lastColumn}1`);
@@ -25,8 +24,9 @@ export async function createReviewedFamiliesWorkbook(families, { includeRemark =
         sheet.getCell(`A${number}`).font = { name: 'Arial', size: 12, bold: true };
         sheet.getCell(`A${number}`).alignment = { vertical: 'middle' };
     }
-    const headers = ['Bil', 'Nama Lokaliti', 'No. Rumah', 'No. K/P (Baru)', 'Nama Pemilih', 'Kod Cula', 'Catatan', 'Alamat Kediaman', 'Tel. Bimbit', 'Kad Rumah'];
+    const headers = ['Bil', 'Nama Lokaliti', 'No. K/P (Baru)', 'Nama Pemilih', 'No. Rumah', 'Alamat Kediaman', 'Tel. Bimbit', 'Kad Rumah'];
     if (includeRemark) headers.push('Remark');
+    headers.push('Kod Cula', 'Catatan');
     const header = sheet.addRow(headers);
     header.height = 32;
     header.eachCell((cell) => {
@@ -41,10 +41,10 @@ export async function createReviewedFamiliesWorkbook(families, { includeRemark =
             const digits = String(voter.phone_mobile || '').replace(/\D/g, '');
             const phone = digits.startsWith('60') ? `0${digits.slice(2)}` : digits;
             return [
-                ++bil, voter.locality || '', voter.no_rumah || '', voter.no_kp || '', voter.name || '',
-                String(voter.cula_code ?? '').trim() === '?' ? '' : (voter.cula_code || ''), voter.catatan || '', voter.address || '',
+                ++bil, voter.locality || '', voter.no_kp || '', voter.name || '', voter.no_rumah || '', voter.address || '',
                 /^0\d{9,10}$/.test(phone) ? `${phone.slice(0, 3)}-${phone.slice(3)}` : String(voter.phone_mobile || ''), '',
                 ...(includeRemark ? [family.remark || ''] : []),
+                String(voter.cula_code ?? '').trim() === '?' ? '' : (voter.cula_code || ''), voter.catatan || '',
             ];
         });
         const heights = rows.map((values) => Math.max(34, ...values.map((value, index) => {
@@ -56,8 +56,8 @@ export async function createReviewedFamiliesWorkbook(families, { includeRemark =
             row.height = heights[index];
             row.eachCell({ includeEmpty: true }, (cell, column) => {
                 cell.font = { name: 'Arial', size: 11 };
-                cell.alignment = { vertical: 'middle', horizontal: [1, 3, 4, 6, 9, 10].includes(column) ? 'center' : 'left', wrapText: true };
-                if ([3, 4, 9].includes(column)) cell.numFmt = '@';
+                cell.alignment = { vertical: 'middle', horizontal: [1, 3, 5, 7, 8, includeRemark ? 10 : 9].includes(column) ? 'center' : 'left', wrapText: true };
+                if ([3, 5, 7].includes(column)) cell.numFmt = '@';
                 cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: familyIndex % 2 ? 'FFF1F5F9' : 'FFFFFFFF' } };
                 cell.border = {
                     top: { style: index === 0 ? 'medium' : 'thin', color: { argb: 'FF64748B' } },
