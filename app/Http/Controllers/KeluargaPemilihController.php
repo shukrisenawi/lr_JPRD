@@ -29,12 +29,16 @@ class KeluargaPemilihController extends Controller
         $validated = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'export' => ['nullable', 'boolean'],
+            'has_phone' => ['nullable', 'boolean'],
+            'uncoded' => ['nullable', 'boolean'],
             'manage_family' => ['nullable', 'integer', 'min:1'],
             'cula_codes' => ['nullable', 'array', 'max:40'],
             'cula_codes.*' => ['required', 'string', Rule::in([...array_column(CulaCodes::options(), 'code'), 'belum_dicula'])],
             'cula_code' => $this->culaCodeFilterRule(),
         ]);
         $user = $request->user();
+        $hasPhone = $request->boolean('has_phone');
+        $uncoded = $request->boolean('uncoded');
         $searchFilter = trim((string) ($validated['q'] ?? ''));
         $tabFilter = match ($request->query('tab')) {
             'unassigned' => 'unassigned',
@@ -75,7 +79,8 @@ class KeluargaPemilihController extends Controller
 
         $voters = $this->activeMalayVoterQuery($user, $udmFilter, $localityFilter);
         $familyQueryBase = $this->visibleFamilyQuery($user, $udmFilter, $localityFilter);
-        $familyQueryBase->whereHas('members', function (Builder $query) use ($user, $udmFilter, $localityFilter): void {
+        $familyQueryBase->whereHas('members', function (Builder $query) use ($user, $udmFilter, $localityFilter, $hasPhone, $uncoded): void {
+            $this->applyListFilters($query, $hasPhone, $uncoded);
             $user->applyScopeToPemilihQuery($query);
             $this->whereMalayRace($query);
             $this->excludeDeceasedVoters($query);
@@ -154,6 +159,7 @@ class KeluargaPemilihController extends Controller
             ->where(function (Builder $query): void {
                 $query->whereNull('cula_code')->orWhere('cula_code', '!=', '8');
             });
+        $this->applyListFilters($unassignedVotersQuery, $hasPhone, $uncoded);
         if ($searchFilter !== '') {
             $this->applySearchTerm($unassignedVotersQuery, $searchFilter);
         }
@@ -189,6 +195,8 @@ class KeluargaPemilihController extends Controller
                 'locality' => $localityFilter,
                 'q' => $searchFilter,
                 'cula_codes' => $culaCodes,
+                'has_phone' => $hasPhone,
+                'uncoded' => $uncoded,
                 'tab' => $tabFilter,
                 'page' => $lastPage,
                 'manage_family' => $request->query('manage_family', $request->session()->get('managed_family_id')),
@@ -208,7 +216,8 @@ class KeluargaPemilihController extends Controller
                         $query->where('pemilih_records.locality', $localityFilter);
                     }
                 },
-                'members' => function ($query) use ($user, $udmFilter, $localityFilter): void {
+                'members' => function ($query) use ($user, $udmFilter, $localityFilter, $hasPhone, $uncoded): void {
+                    $this->applyListFilters($query, $hasPhone, $uncoded);
                     $this->excludeDeceasedVoters($query);
                     $user->applyScopeToPemilihQuery($query);
                     $this->whereMalayRace($query);
@@ -308,6 +317,8 @@ class KeluargaPemilihController extends Controller
                 'locality' => $localityFilter,
                 'q' => $searchFilter,
                 'cula_codes' => $culaCodes,
+                'has_phone' => $hasPhone,
+                'uncoded' => $uncoded,
                 'cula_code' => count($culaCodes) === 1 ? $culaCodes[0] : '',
                 'tab' => $tabFilter,
             ],
@@ -1049,6 +1060,8 @@ class KeluargaPemilihController extends Controller
             'udm' => ['nullable', 'string', 'max:255'],
             'locality' => ['nullable', 'string', 'max:255'],
             'q' => ['nullable', 'string', 'max:100'],
+            'has_phone' => ['nullable', 'boolean'],
+            'uncoded' => ['nullable', 'boolean'],
             'cula_codes' => ['nullable', 'array', 'max:40'],
             'cula_codes.*' => ['required', 'string', Rule::in([...array_column(CulaCodes::options(), 'code'), 'belum_dicula'])],
             'cula_code' => $this->culaCodeFilterRule(),
@@ -1063,6 +1076,23 @@ class KeluargaPemilihController extends Controller
         return ['nullable', 'string', Rule::in([...array_column(CulaCodes::options(), 'code'), 'belum_dicula'])];
     }
 
+    private function applyListFilters($query, bool $hasPhone, bool $uncoded): void
+    {
+        if ($hasPhone) {
+            $query->where(function ($query): void {
+                $query->whereRaw("TRIM(COALESCE(pemilih_records.phone_mobile, '')) != ''")
+                    ->orWhereRaw("TRIM(COALESCE(pemilih_records.phone_home, '')) != ''");
+            });
+        }
+        if ($uncoded) {
+            $query->where(function ($query): void {
+                $query->whereNull('pemilih_records.cula_code')
+                    ->orWhereIn('pemilih_records.cula_code', ['', '?', '0', 'TIADA'])
+                    ->orWhereRaw("UPPER(COALESCE(pemilih_records.cula_display_label, '')) LIKE ?", ['%BELUM DICULA%']);
+            });
+        }
+    }
+
     private function filterRouteParams(array $validated): array
     {
         $culaCodes = $this->normalizeCulaCodeFilters($validated);
@@ -1072,6 +1102,8 @@ class KeluargaPemilihController extends Controller
             'locality' => filled($validated['locality'] ?? null) ? trim($validated['locality']) : null,
             'q' => filled($validated['q'] ?? null) ? trim($validated['q']) : null,
             'cula_codes' => $culaCodes !== [] ? $culaCodes : null,
+            'has_phone' => ! empty($validated['has_phone']) ? 1 : null,
+            'uncoded' => ! empty($validated['uncoded']) ? 1 : null,
             'tab' => filled($validated['tab'] ?? null) ? $validated['tab'] : null,
             'page' => (int) ($validated['page'] ?? 0) > 1 ? (int) $validated['page'] : null,
             'manage_family' => $validated['manage_family'] ?? null,

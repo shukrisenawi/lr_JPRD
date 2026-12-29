@@ -110,6 +110,41 @@ it('exports all filtered unassigned voters within the user scope', function () {
         ->assertJsonPath('families.0.members.0.dm', 'UDM 1');
 });
 
+it('filters list and export by phone availability and uncoded status on every tab', function (string $tab) {
+    $user = User::factory()->withModules(['keluarga-pemilih'])->create();
+    $matches = [];
+    foreach ([
+        ['phone_mobile' => '01112345678', 'cula_code' => null],
+        ['phone_home' => '049876543', 'cula_code' => '?'],
+        ['phone_mobile' => '   ', 'phone_home' => '', 'cula_code' => null],
+        ['phone_mobile' => '01199999999', 'cula_code' => '1'],
+    ] as $index => $attributes) {
+        $voter = createKeluargaPemilihRecord($attributes);
+        if ($index < 2) {
+            $matches[] = $voter->id;
+        }
+        if ($tab !== 'unassigned') {
+            $family = PemilihFamily::query()->create([
+                'name' => "Keluarga $index",
+                'reviewed_at' => $tab === 'reviewed' ? now() : null,
+            ]);
+            $family->members()->attach($voter);
+            // Non-matching members must not leak into the filtered export.
+            $family->members()->attach(createKeluargaPemilihRecord(['phone_mobile' => '', 'phone_home' => '', 'cula_code' => '1']));
+        }
+    }
+    $params = ['tab' => $tab, 'udm' => 'UDM 1', 'has_phone' => 1, 'uncoded' => 1];
+    $this->actingAs($user)->get(route('keluarga-pemilih.index', $params))
+        ->assertOk()->assertInertia(fn ($page) => $page
+        ->where('filters.has_phone', true)
+        ->where('filters.uncoded', true)
+        ->where($tab === 'unassigned' ? 'unassignedVoters.total' : 'families.total', 2));
+    $response = $this->getJson(route('keluarga-pemilih.index', [...$params, 'export' => 1]))
+        ->assertOk()->assertJsonCount(2, 'families');
+    expect(collect($response->json('families'))->pluck('members')->flatten(1)->pluck('id')->sort()->values()->all())
+        ->toBe(collect($matches)->sort()->values()->all());
+})->with(['families', 'reviewed', 'unassigned']);
+
 it('creates a voter family manually, adds members, and removes a member', function () {
     $user = User::factory()->withModules(['keluarga-pemilih'])->create();
     $first = createKeluargaPemilihRecord(['name' => 'AHMAD BIN ALI']);

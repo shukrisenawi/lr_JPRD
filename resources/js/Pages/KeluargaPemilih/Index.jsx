@@ -200,6 +200,8 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
         try {
             const params = new URLSearchParams({ tab: filters.tab, udm: filters.udm, locality: filters.locality || '', q: filters.q || '', export: '1' });
             selectedCulaCodes.forEach((code) => params.append('cula_codes[]', code));
+            if (filters.has_phone) params.set('has_phone', '1');
+            if (filters.uncoded) params.set('uncoded', '1');
             const response = await fetch(`${route('keluarga-pemilih.index')}?${params}`, { headers: { Accept: 'application/json' } });
             if (!response.ok) throw new Error('Eksport gagal. Sila cuba lagi.');
             const data = await response.json();
@@ -383,6 +385,8 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
             const requestId = ++familySearchRequestId.current;
             familySearchRequest.current = { id: requestId, query };
             router.get(route('keluarga-pemilih.index'), {
+                has_phone: filters.has_phone ? 1 : 0,
+                uncoded: filters.uncoded ? 1 : 0,
                 ...(filters.udm ? { udm: filters.udm } : {}),
                 ...(filters.locality ? { locality: filters.locality } : {}),
                 ...(query ? { q: query } : {}),
@@ -399,7 +403,7 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
         }, 300);
 
         return () => window.clearTimeout(timer);
-    }, [familySearch, filters.locality, filters.q, filters.tab, filters.udm, selectedCulaCodes]);
+    }, [familySearch, filters.locality, filters.q, filters.tab, filters.udm, filters.has_phone, filters.uncoded, selectedCulaCodes]);
 
     const updateFamilySearch = (value) => {
         familySearchRef.current = value;
@@ -477,6 +481,8 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
         locality: filters.locality || null,
         q: filters.q || null,
         cula_codes: filters.tab === 'unassigned' ? selectedCulaCodes : [],
+        has_phone: filters.has_phone ? 1 : 0,
+        uncoded: filters.uncoded ? 1 : 0,
         tab: filters.tab || 'families',
         ...(managingFamily ? { manage_family: managedFamilyId } : {}),
         page: filters.tab === 'unassigned' ? unassignedVoters.current_page : families.current_page,
@@ -490,6 +496,8 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
         setUpdatedFamilyId(null);
         const nextTab = udm ? (filters.udm ? filters.tab : 'families') : '';
         router.get(route('keluarga-pemilih.index'), {
+                has_phone: filters.has_phone ? 1 : 0,
+                uncoded: filters.uncoded ? 1 : 0,
                 ...(udm ? { udm } : {}),
                 ...(familySearch.trim() ? { q: familySearch.trim() } : {}),
                 ...(nextTab ? { tab: nextTab } : {}),
@@ -508,6 +516,8 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
         setFatherErrors({});
         setUpdatedFamilyId(null);
         router.get(route('keluarga-pemilih.index'), {
+            has_phone: filters.has_phone ? 1 : 0,
+            uncoded: filters.uncoded ? 1 : 0,
             udm: filters.udm,
             ...(locality ? { locality } : {}),
             ...(familySearch.trim() ? { q: familySearch.trim() } : {}),
@@ -532,6 +542,8 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
             setFamilySearch('');
         }
         router.get(route('keluarga-pemilih.index'), {
+            has_phone: filters.has_phone ? 1 : 0,
+            uncoded: filters.uncoded ? 1 : 0,
             udm: filters.udm,
             ...(filters.locality ? { locality: filters.locality } : {}),
             ...(!resetUnassignedSearch && familySearch.trim() ? { q: familySearch.trim() } : {}),
@@ -547,6 +559,8 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
     const selectCulaCodes = (culaCodes) => {
         closeManual();
         router.get(route('keluarga-pemilih.index'), {
+            has_phone: filters.has_phone ? 1 : 0,
+            uncoded: filters.uncoded ? 1 : 0,
             udm: filters.udm,
             ...(filters.locality ? { locality: filters.locality } : {}),
             ...(familySearch.trim() ? { q: familySearch.trim() } : {}),
@@ -557,6 +571,16 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
             preserveScroll: true,
             replace: true,
         });
+    };
+
+    const toggleListFilter = (key) => {
+        closeManual();
+        router.get(route('keluarga-pemilih.index'), {
+            ...currentRouteFilters(),
+            q: familySearch.trim() || null,
+            page: 1,
+            [key]: filters[key] ? 0 : 1,
+        }, { preserveState: true, preserveScroll: true, replace: true });
     };
 
     const toggleCulaCodeDraft = (code) => {
@@ -1244,6 +1268,17 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
                         </button>
                     </nav>
                 )}
+
+                {filters.udm && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+                    <span className="text-xs font-bold text-slate-600">Tapis pemilih:</span>
+                    {[['has_phone', 'Ada No. Telefon'], ['uncoded', 'Belum Cula']].map(([key, label]) => (
+                        <label key={key} className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+                            <input type="checkbox" role="switch" checked={Boolean(filters[key])} onChange={() => toggleListFilter(key)} className="rounded border-slate-300 text-green-600 focus:ring-green-500" />
+                            {label}
+                        </label>
+                    ))}
+                    <span className="text-[11px] text-slate-500">Eksport Excel mengikut penapis aktif.</span>
+                </div>}
 
                 {exportChoices && <Modal show onClose={() => !exporting && setExportChoices(null)} maxWidth="4xl" title="Pilih keluarga untuk eksport Excel">
                     <form onSubmit={downloadSelectedFamilies} className="flex max-h-[85dvh] flex-col bg-white text-slate-900">
