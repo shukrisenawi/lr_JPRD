@@ -4,7 +4,7 @@ export async function createReviewedFamiliesWorkbook(families, { includeRemark =
     const sheet = workbook.addWorksheet(sheetName, {
         views: [{ state: 'frozen', ySplit: 2, showGridLines: false }],
         pageSetup: {
-            paperSize: 9, orientation: 'landscape', fitToPage: false, scale: 60,
+            paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0,
             printTitlesRow: '1:2', horizontalCentered: true,
             margins: { left: 0.25, right: 0.25, top: 0.3, bottom: 0.35, header: 0.1, footer: 0.15 },
         },

@@ -34,8 +34,9 @@ for (const tab of ['reviewed', 'families', 'unassigned']) {
     const headers = ['Bil', 'No. K/P (Baru)', 'Nama Pemilih', 'No. Rumah', 'Alamat Kediaman', 'Tel. Bimbit', ...(includeHouseCard ? ['Kad Rumah'] : []), ...(includeRemark ? ['Remark'] : []), 'Kod Cula', 'Catatan'];
     assert.equal(sheet.pageSetup.paperSize, 9);
     assert.equal(sheet.pageSetup.orientation, 'landscape');
-    assert.equal(sheet.pageSetup.fitToPage, false);
-    assert.equal(sheet.pageSetup.scale, 60);
+    assert.equal(sheet.pageSetup.fitToPage, true);
+    assert.equal(sheet.pageSetup.fitToWidth, 1);
+    assert.equal(sheet.pageSetup.fitToHeight, 0);
     assert.equal(sheet.pageSetup.printTitlesRow, '1:2');
     assert.equal(sheet.columnCount, includeRemark ? 10 : 8);
     assert.equal(sheet.getRow(4).values.includes('Kad Rumah'), includeHouseCard);
@@ -78,7 +79,9 @@ for (const tab of ['reviewed', 'families', 'unassigned']) {
     const copy = restored.worksheets[0];
     assert.equal(copy.getCell('B5').value, '000101020002');
     assert.deepEqual(copy.getRow(4).values.slice(1), headers);
-    assert.equal(copy.pageSetup.fitToPage, false);
+    assert.equal(copy.pageSetup.fitToPage, true);
+    assert.equal(copy.pageSetup.fitToWidth, 1);
+    assert.equal(copy.pageSetup.fitToHeight, 0);
 }
 const empty = await createReviewedFamiliesWorkbook([]);
 assert.equal(empty.worksheets[0].rowBreaks.length, 0);
