@@ -1,4 +1,4 @@
-export async function createReviewedFamiliesWorkbook(families, { includeRemark = true, sheetName = 'Keluarga Disemak' } = {}) {
+export async function createReviewedFamiliesWorkbook(families, { includeRemark = true, includeHouseCard = true, sheetName = 'Keluarga Disemak' } = {}) {
     const { default: ExcelJS } = await import('exceljs');
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet(sheetName, {
@@ -10,8 +10,8 @@ export async function createReviewedFamiliesWorkbook(families, { includeRemark =
         },
         headerFooter: { oddFooter: '' },
     });
-    const widths = [5, 17, 30, 9, 34, 17, 10, ...(includeRemark ? [28] : []), 9, 22];
-    const lastColumn = includeRemark ? 'J' : 'I';
+    const widths = [5, 17, 30, 9, 34, 17, ...(includeHouseCard ? [10] : []), ...(includeRemark ? [28] : []), 9, 22];
+    const lastColumn = String.fromCharCode(64 + widths.length);
     sheet.columns = widths.map((width) => ({ width }));
     sheet.mergeCells(`A1:${lastColumn}1`);
     sheet.getCell('A1').value = 'TARIKH & DUN : ________________';
@@ -22,7 +22,8 @@ export async function createReviewedFamiliesWorkbook(families, { includeRemark =
         sheet.getCell(`A${number}`).font = { name: 'Arial', size: 12, bold: true };
         sheet.getCell(`A${number}`).alignment = { vertical: 'middle' };
     }
-    const headers = ['Bil', 'No. K/P (Baru)', 'Nama Pemilih', 'No. Rumah', 'Alamat Kediaman', 'Tel. Bimbit', 'Kad Rumah'];
+    const headers = ['Bil', 'No. K/P (Baru)', 'Nama Pemilih', 'No. Rumah', 'Alamat Kediaman', 'Tel. Bimbit'];
+    if (includeHouseCard) headers.push('Kad Rumah');
     if (includeRemark) headers.push('Remark');
     headers.push('Kod Cula', 'Catatan');
     const localities = new Map();
@@ -60,7 +61,8 @@ export async function createReviewedFamiliesWorkbook(families, { includeRemark =
             const phone = digits.startsWith('60') ? `0${digits.slice(2)}` : digits;
             const values = [
                 index + 1, voter.no_kp || '', voter.name || '', voter.no_rumah || '', voter.address || '',
-                /^0\d{9,10}$/.test(phone) ? `${phone.slice(0, 3)}-${phone.slice(3)}` : String(voter.phone_mobile || ''), '',
+                /^0\d{9,10}$/.test(phone) ? `${phone.slice(0, 3)}-${phone.slice(3)}` : String(voter.phone_mobile || ''),
+                ...(includeHouseCard ? [''] : []),
                 ...(includeRemark ? [family.remark || ''] : []),
                 String(voter.cula_code ?? '').trim() === '?' ? '' : (voter.cula_code || ''), voter.catatan || '',
             ];
@@ -72,7 +74,7 @@ export async function createReviewedFamiliesWorkbook(families, { includeRemark =
             row.height = height;
             row.eachCell({ includeEmpty: true }, (cell, column) => {
                 cell.font = { name: 'Arial', size: 11 };
-                cell.alignment = { vertical: 'middle', horizontal: [1, 2, 4, 6, 7, includeRemark ? 9 : 8].includes(column) ? 'center' : 'left', wrapText: true };
+                cell.alignment = { vertical: 'middle', horizontal: [1, 2, 4, 6, ...(includeHouseCard ? [7] : []), headers.indexOf('Kod Cula') + 1].includes(column) ? 'center' : 'left', wrapText: true };
                 if ([2, 4, 6].includes(column)) cell.numFmt = '@';
                 cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: familyIndex % 2 ? 'FFF1F5F9' : 'FFFFFFFF' } };
                 cell.border = {
@@ -90,7 +92,7 @@ export async function createReviewedFamiliesWorkbook(families, { includeRemark =
 
 export async function exportReviewedFamilies(families, udm, { tab = 'reviewed' } = {}) {
     const sheetName = tab === 'unassigned' ? 'Pemilih Belum Keluarga' : tab === 'families' ? 'Senarai Keluarga' : 'Keluarga Disemak';
-    const workbook = await createReviewedFamiliesWorkbook(families, { includeRemark: tab === 'reviewed', sheetName });
+    const workbook = await createReviewedFamiliesWorkbook(families, { includeRemark: tab === 'reviewed', includeHouseCard: tab === 'reviewed', sheetName });
     const buffer = await workbook.xlsx.writeBuffer();
     const url = URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
     const link = document.createElement('a');

@@ -26,16 +26,19 @@ const families = [
     { members: [{ name: 'Tiada KP', locality: 'LOKALITI B' }, { name: 'Tiada lokaliti', no_kp: '900101020001' }] },
 ];
 
-for (const includeRemark of [true, false]) {
-    const workbook = await createReviewedFamiliesWorkbook(families, { includeRemark });
+for (const tab of ['reviewed', 'families', 'unassigned']) {
+    const includeRemark = tab === 'reviewed';
+    const includeHouseCard = tab === 'reviewed';
+    const workbook = await createReviewedFamiliesWorkbook(families, { includeRemark, includeHouseCard });
     const sheet = workbook.worksheets[0];
-    const headers = ['Bil', 'No. K/P (Baru)', 'Nama Pemilih', 'No. Rumah', 'Alamat Kediaman', 'Tel. Bimbit', 'Kad Rumah', ...(includeRemark ? ['Remark'] : []), 'Kod Cula', 'Catatan'];
+    const headers = ['Bil', 'No. K/P (Baru)', 'Nama Pemilih', 'No. Rumah', 'Alamat Kediaman', 'Tel. Bimbit', ...(includeHouseCard ? ['Kad Rumah'] : []), ...(includeRemark ? ['Remark'] : []), 'Kod Cula', 'Catatan'];
     assert.equal(sheet.pageSetup.paperSize, 9);
     assert.equal(sheet.pageSetup.orientation, 'landscape');
     assert.equal(sheet.pageSetup.fitToPage, false);
     assert.equal(sheet.pageSetup.scale, 60);
     assert.equal(sheet.pageSetup.printTitlesRow, '1:2');
-    assert.equal(sheet.columnCount, includeRemark ? 10 : 9);
+    assert.equal(sheet.columnCount, includeRemark ? 10 : 8);
+    assert.equal(sheet.getRow(4).values.includes('Kad Rumah'), includeHouseCard);
     assert.equal(sheet.getCell('A1').value, 'TARIKH & DUN : ________________');
     assert.match(sheet.getCell('A2').value, /^NAMA & NO TELEFON PETUGAS : _+$/);
     assert.equal(sheet.getCell('A3').value, 'LOKALITI: LOKALITI A');
@@ -46,9 +49,10 @@ for (const includeRemark of [true, false]) {
     assert.equal(sheet.getCell('D6').value, '001');
     assert.equal(sheet.getCell('D6').numFmt, '@');
     assert.equal(sheet.getCell('F5').value, '011-12345678');
-    assert.equal(sheet.getCell(includeRemark ? 'I5' : 'H5').value, '');
-    assert.equal(sheet.getCell(includeRemark ? 'J6' : 'I6').value, '=SUM(A1:A2)');
-    assert.equal(sheet.getCell(includeRemark ? 'J6' : 'I6').type, 3);
+    assert.equal(sheet.getCell(includeRemark ? 'I5' : 'G5').value, '');
+    assert.equal(sheet.getCell(includeRemark ? 'J6' : 'H6').value, '=SUM(A1:A2)');
+    assert.equal(sheet.getCell(includeRemark ? 'J6' : 'H6').type, 3);
+    assert.equal(sheet.getCell(includeRemark ? 'I9' : 'G9').value, '2');
     assert.ok(sheet.getRow(6).height > 34);
     assert.equal(sheet.getCell('A7').value, 'LOKALITI: LOKALITI B');
     assert.deepEqual(sheet.getRow(8).values.slice(1), headers);
@@ -58,7 +62,7 @@ for (const includeRemark of [true, false]) {
     assert.equal(sheet.getCell('A9').value, 1);
     assert.equal(sheet.getCell('A12').value, 'LOKALITI: Tiada Lokaliti');
     assert.deepEqual(sheet.rowBreaks.map((entry) => entry.id), [6, 11]);
-    assert.equal(sheet.pageSetup.printArea, `A1:${includeRemark ? 'J' : 'I'}14`);
+    assert.equal(sheet.pageSetup.printArea, `A1:${includeRemark ? 'J' : 'H'}14`);
     if (includeRemark) {
         assert.equal(sheet.getCell('H5').value, 'Nota keluarga');
         assert.equal(sheet.getCell('H10').value, 'Nota keluarga');
