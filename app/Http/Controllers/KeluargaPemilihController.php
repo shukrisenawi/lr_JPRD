@@ -224,13 +224,27 @@ class KeluargaPemilihController extends Controller
             ->orderByDesc('id');
 
         if ($request->boolean('export')) {
-            abort_unless($tabFilter === 'reviewed' && $udmFilter !== '', 422);
+            abort_unless($udmFilter !== '', 422);
+
+            if ($tabFilter === 'unassigned') {
+                return response()->json([
+                    'families' => $unassignedVotersQuery
+                        ->orderByRaw($this->parentNameSql().' ASC')
+                        ->orderBy('pemilih_records.no_kp')
+                        ->orderBy('pemilih_records.id')
+                        ->get()->map(fn (PemilihRecord $voter): array => [
+                            'id' => $voter->id,
+                            'name' => $voter->name,
+                            'members' => [$this->voterPayload($voter)],
+                        ]),
+                ]);
+            }
 
             return response()->json([
                 'families' => $familiesWithMembers->get()->map(fn (PemilihFamily $family): array => [
                     'id' => $family->id,
                     'name' => $family->name,
-                    'remark' => $family->remark,
+                    'remark' => $tabFilter === 'reviewed' ? $family->remark : null,
                     'members' => $family->members->map(fn (PemilihRecord $voter): array => $this->voterPayload($voter)),
                 ]),
             ]);

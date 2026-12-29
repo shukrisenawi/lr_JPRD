@@ -198,12 +198,13 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
         setExporting(true);
         setExportError('');
         try {
-            const params = new URLSearchParams({ tab: 'reviewed', udm: filters.udm, locality: filters.locality || '', q: filters.q || '', export: '1' });
+            const params = new URLSearchParams({ tab: filters.tab, udm: filters.udm, locality: filters.locality || '', q: filters.q || '', export: '1' });
+            selectedCulaCodes.forEach((code) => params.append('cula_codes[]', code));
             const response = await fetch(`${route('keluarga-pemilih.index')}?${params}`, { headers: { Accept: 'application/json' } });
             if (!response.ok) throw new Error('Eksport gagal. Sila cuba lagi.');
             const data = await response.json();
-            if (!data.families.length) throw new Error('Tiada keluarga telah disemak untuk dieksport.');
-            setExportChoices({ families: data.families, udm: filters.udm });
+            if (!data.families.length) throw new Error('Tiada rekod untuk dieksport.');
+            setExportChoices({ families: data.families, udm: filters.udm, tab: filters.tab });
             setExportSelectedIds(new Set(data.families.map((family) => family.id)));
             exportAnchor.current = null;
         } catch (error) {
@@ -218,7 +219,7 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
         setExporting(true);
         setExportError('');
         try {
-            await exportReviewedFamilies(exportChoices.families.filter((family) => exportSelectedIds.has(family.id)), exportChoices.udm);
+            await exportReviewedFamilies(exportChoices.families.filter((family) => exportSelectedIds.has(family.id)), exportChoices.udm, { tab: exportChoices.tab });
             setExportChoices(null);
         } catch (error) {
             setExportError(error.message || 'Eksport gagal. Sila cuba lagi.');
@@ -1249,14 +1250,14 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
                         <div className="flex shrink-0 items-start gap-3 border-b border-green-100 bg-green-50/70 px-4 py-5 sm:px-6">
                             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-green-200 bg-white text-green-700"><Icon name="users" className="h-5 w-5" /></span>
                             <div className="min-w-0 flex-1">
-                                <h3 className="text-base font-black tracking-tight text-slate-900 sm:text-lg">Eksport keluarga disemak</h3>
+                                <h3 className="text-base font-black tracking-tight text-slate-900 sm:text-lg">{exportChoices.tab === 'unassigned' ? 'Eksport pemilih belum berkeluarga' : exportChoices.tab === 'families' ? 'Eksport senarai keluarga' : 'Eksport keluarga disemak'}</h3>
                                 <p className="mt-1 text-xs font-semibold text-green-800">{exportChoices.udm}</p>
-                                <p className="mt-2 text-xs leading-relaxed text-slate-600">Pilih keluarga yang ingin dimasukkan dalam fail Excel.</p>
+                                <p className="mt-2 text-xs leading-relaxed text-slate-600">Pilih rekod yang ingin dimasukkan dalam fail Excel.</p>
                             </div>
                             <button type="button" aria-label="Tutup pilihan eksport" disabled={exporting} onClick={() => setExportChoices(null)} className="rounded-lg p-2 text-slate-600 transition hover:bg-white hover:text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-600 disabled:opacity-50"><Icon name="close" /></button>
                         </div>
                         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-6">
-                            <p role="status" className="text-xs text-slate-600"><span className="mr-1 text-lg font-black tabular-nums text-green-800">{exportSelectedIds.size}</span> daripada {exportChoices.families.length} keluarga dipilih</p>
+                            <p role="status" className="text-xs text-slate-600"><span className="mr-1 text-lg font-black tabular-nums text-green-800">{exportSelectedIds.size}</span> daripada {exportChoices.families.length} {exportChoices.tab === 'unassigned' ? 'pemilih' : 'keluarga'} dipilih</p>
                             <button type="button" disabled={exporting} className="whitespace-nowrap rounded-lg border border-green-200 bg-white px-3 py-2 text-xs font-bold text-green-800 transition hover:bg-green-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-600 disabled:opacity-50" onClick={() => {
                                 setExportSelectedIds(exportSelectedIds.size === exportChoices.families.length ? new Set() : new Set(exportChoices.families.map((family) => family.id)));
                                 exportAnchor.current = null;
@@ -1293,7 +1294,7 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
                     {!managingFamily && <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                         <div><p className="label-section">{filters.tab === 'reviewed' ? 'Keluarga Telah disemak' : 'Senarai Keluarga'}</p><h3 className="mt-0.5 text-sm font-bold text-slate-900">{visibleFamilyTotal.toLocaleString('ms-MY')} keluarga{filters.udm ? ` · ${[filters.udm, filters.locality].filter(Boolean).join(' · ')}` : ` · ${allUdmLabel}`}</h3></div>
                         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-                            {filters.tab === 'reviewed' && <button type="button" onClick={exportExcel} disabled={exporting || !visibleFamilyTotal} className="btn-primary shrink-0 disabled:opacity-50">{exporting ? 'Mengeksport…' : 'Export Excel'}</button>}
+                            <button type="button" onClick={exportExcel} disabled={exporting || !visibleFamilyTotal} className="btn-primary shrink-0 disabled:opacity-50">{exporting ? 'Mengeksport…' : 'Export Excel'}</button>
                             <div className="relative w-full sm:max-w-sm">
                                 <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                                 <label htmlFor="family-member-search" className="sr-only">Cari pemilih dalam keluarga</label>
@@ -1519,6 +1520,7 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                         <div><p className="label-section">Pemilih Belum Berkeluarga</p><h3 className="mt-0.5 text-sm font-bold text-slate-900">{unassignedVoters.total.toLocaleString('ms-MY')} pemilih · {[filters.udm, filters.locality].filter(Boolean).join(' · ')}</h3></div>
                         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-end">
+                            <button type="button" onClick={exportExcel} disabled={exporting || !unassignedVoters.total} className="btn-primary shrink-0 disabled:opacity-50">{exporting ? 'Mengeksport…' : 'Export Excel'}</button>
                             <div className="relative w-full sm:w-72">
                                 <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                                 <label htmlFor="unassigned-voter-search" className="sr-only">Cari pemilih belum berkeluarga</label>

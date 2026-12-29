@@ -68,6 +68,48 @@ it('exports all reviewed families within the selected scope without pagination',
         ->assertJsonPath('families.0.members.0.catatan', 'Nota eksport');
 });
 
+it('exports unreviewed families without pagination and excludes reviewed families', function () {
+    $user = User::factory()->withModules(['keluarga-pemilih'])->create([
+        'access_level' => 'udm', 'scope_key' => 'UDM 1',
+    ]);
+    for ($i = 0; $i < 14; $i++) {
+        $family = PemilihFamily::query()->create(['name' => "Keluarga $i", 'remark' => 'Tidak dieksport']);
+        $family->members()->attach(createKeluargaPemilihRecord());
+    }
+    $reviewed = PemilihFamily::query()->create(['name' => 'Disemak', 'reviewed_at' => now()]);
+    $reviewed->members()->attach(createKeluargaPemilihRecord());
+    $other = PemilihFamily::query()->create(['name' => 'Luar skop']);
+    $other->members()->attach(createKeluargaPemilihRecord(['dm' => 'UDM 2']));
+
+    $this->actingAs($user)->getJson(route('keluarga-pemilih.index', [
+        'tab' => 'families', 'udm' => 'UDM 2', 'export' => 1,
+    ]))->assertOk()->assertJsonCount(14, 'families')
+        ->assertJsonPath('families.0.remark', null)
+        ->assertJsonPath('families.0.members.0.dm', 'UDM 1');
+});
+
+it('exports all filtered unassigned voters within the user scope', function () {
+    $user = User::factory()->withModules(['keluarga-pemilih'])->create([
+        'access_level' => 'udm', 'scope_key' => 'UDM 1',
+    ]);
+    for ($i = 0; $i < 22; $i++) {
+        createKeluargaPemilihRecord(['name' => "AHMAD $i", 'cula_code' => '1']);
+    }
+    foreach ([
+        ['dm' => 'UDM 2'], ['locality' => 'LOKALITI B'], ['cula_code' => '2'],
+        ['cula_code' => '8'], ['name' => 'TIDAK SEPADAN'],
+    ] as $attributes) {
+        createKeluargaPemilihRecord(array_merge(['name' => 'AHMAD', 'cula_code' => '1'], $attributes));
+    }
+    $family = PemilihFamily::query()->create(['name' => 'Sudah berkeluarga']);
+    $family->members()->attach(createKeluargaPemilihRecord(['name' => 'AHMAD', 'cula_code' => '1']));
+    $this->actingAs($user)->getJson(route('keluarga-pemilih.index', [
+        'tab' => 'unassigned', 'udm' => 'UDM 2', 'locality' => 'LOKALITI A',
+        'q' => 'AHMAD', 'cula_codes' => ['1'], 'export' => 1,
+    ]))->assertOk()->assertJsonCount(22, 'families')
+        ->assertJsonPath('families.0.members.0.dm', 'UDM 1');
+});
+
 it('creates a voter family manually, adds members, and removes a member', function () {
     $user = User::factory()->withModules(['keluarga-pemilih'])->create();
     $first = createKeluargaPemilihRecord(['name' => 'AHMAD BIN ALI']);

@@ -44,4 +44,16 @@ assert.equal(restored.worksheets[0].getCell('K5').value, 'Nota keluarga');
 assert.equal(restored.worksheets[0].getCell('K6').value, '');
 assert.equal(restored.worksheets[0].pageSetup.printArea, 'A1:K6');
 assert.ok(!restored.worksheets[0].headerFooter?.oddFooter);
+for (const sheetName of ['Senarai Keluarga', 'Pemilih Belum Keluarga']) {
+    const withoutRemark = await createReviewedFamiliesWorkbook(families, { includeRemark: false, sheetName });
+    const exported = withoutRemark.worksheets[0];
+    assert.equal(exported.name, sheetName);
+    assert.equal(exported.columnCount, 10);
+    assert.equal(exported.getRow(3).values.includes('Remark'), false);
+    assert.equal(exported.pageSetup.printArea, 'A1:J6');
+    assert.equal(exported.getCell('D5').value, '000101020002');
+    const copy = new withoutRemark.constructor();
+    await copy.xlsx.load(await withoutRemark.xlsx.writeBuffer());
+    assert.equal(copy.worksheets[0].columnCount, 10);
+}
 console.log('Ujian eksport Excel lulus: susunan umur, kumpulan keluarga, data teks dan tetapan cetakan.');
