@@ -29,6 +29,7 @@ class KeluargaPemilihController extends Controller
         $validated = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'export' => ['nullable', 'boolean'],
+            'hashtag' => ['nullable', 'string', 'max:50', 'regex:/^[\pL\pN_-]+$/u'],
             'has_phone' => ['nullable', 'boolean'],
             'uncoded' => ['nullable', 'boolean'],
             'manage_family' => ['nullable', 'integer', 'min:1'],
@@ -109,7 +110,13 @@ class KeluargaPemilihController extends Controller
             'families' => (clone $familyQueryBase)->whereNull('reviewed_at')->count(),
             'reviewed' => (clone $familyQueryBase)->whereNotNull('reviewed_at')->count(),
         ];
+        $availableHashtags = (clone $familyQueryBase)->whereNotNull('reviewed_at')
+            ->pluck('hashtags')->flatten()->filter(fn ($tag): bool => is_string($tag) && $tag !== '')->unique()->sort()->values();
+        $hashtagFilter = $tabFilter === 'reviewed' ? ($validated['hashtag'] ?? '') : '';
         $familiesQuery = (clone $familyQueryBase);
+        if ($hashtagFilter !== '') {
+            $familiesQuery->whereJsonContains('hashtags', $hashtagFilter);
+        }
         if ($tabFilter === 'reviewed') {
             $familiesQuery->whereNotNull('reviewed_at');
         } else {
@@ -183,7 +190,7 @@ class KeluargaPemilihController extends Controller
             });
         }
 
-        $familyCount = $familyTabCounts[$tabFilter === 'reviewed' ? 'reviewed' : 'families'];
+        $familyCount = (clone $familiesQuery)->count();
         $unassignedCount = (clone $unassignedVotersQuery)->count();
         $requestedPage = max(1, (int) $request->query('page', 1));
         $activePageSize = $tabFilter === 'unassigned' ? 20 : 12;
@@ -198,6 +205,7 @@ class KeluargaPemilihController extends Controller
                 'has_phone' => $hasPhone,
                 'uncoded' => $uncoded,
                 'tab' => $tabFilter,
+                'hashtag' => $hashtagFilter,
                 'page' => $lastPage,
                 'manage_family' => $request->query('manage_family', $request->session()->get('managed_family_id')),
             ]));
@@ -270,6 +278,7 @@ class KeluargaPemilihController extends Controller
                 'reviewed_at' => $family->reviewed_at,
                 'reviewed_by' => $family->reviewed_by,
                 'remark' => $family->reviewed_at ? $family->remark : null,
+                'hashtags' => $family->reviewed_at ? ($family->hashtags ?? []) : [],
                 'created_at' => $family->created_at,
                 'members' => $family->members->map(fn (PemilihRecord $voter): array => $this->voterPayload($voter)),
                 'member_count' => $family->members->count(),
@@ -312,6 +321,7 @@ class KeluargaPemilihController extends Controller
             'families' => $families,
             'unassignedVoters' => $unassignedVoters,
             'available_cula_codes' => CulaCodes::options(),
+            'availableHashtags' => $availableHashtags,
             'filters' => [
                 'udm' => $udmFilter,
                 'locality' => $localityFilter,
@@ -321,6 +331,7 @@ class KeluargaPemilihController extends Controller
                 'uncoded' => $uncoded,
                 'cula_code' => count($culaCodes) === 1 ? $culaCodes[0] : '',
                 'tab' => $tabFilter,
+                'hashtag' => $hashtagFilter,
             ],
             'familyTabCounts' => $familyTabCounts,
             'localities' => $localities->values(),
@@ -484,6 +495,23 @@ class KeluargaPemilihController extends Controller
         return redirect()
             ->route('keluarga-pemilih.index', $this->filterRouteParams($validated))
             ->with('success', 'Alamat keluarga berjaya dikemaskini.');
+    }
+
+    public function updateHashtags(Request $request, PemilihFamily $pemilihFamily): RedirectResponse
+    {
+        $validated = $request->validate([
+            'hashtags' => ['present', 'array', 'max:20'],
+            'hashtags.*' => ['required', 'string', 'max:50', 'regex:/^#?[\pL\pN_-]+$/u'],
+            ...$this->routeFilterRules(),
+        ]);
+        $family = $this->visibleFamilyQuery($request->user())
+            ->whereNotNull('reviewed_at')->findOrFail($pemilihFamily->id);
+        $family->update(['hashtags' => collect($validated['hashtags'])
+            ->map(fn (string $tag): string => mb_strtolower(ltrim($tag, '#')))
+            ->unique()->values()->all()]);
+
+        return redirect()->route('keluarga-pemilih.index', $this->filterRouteParams($validated))
+            ->with('success', 'Hashtag keluarga disimpan.');
     }
 
     public function updateRemark(Request $request, PemilihFamily $pemilihFamily): RedirectResponse
@@ -1057,6 +1085,7 @@ class KeluargaPemilihController extends Controller
     private function routeFilterRules(): array
     {
         return [
+            'hashtag' => ['nullable', 'string', 'max:50', 'regex:/^[\pL\pN_-]+$/u'],
             'udm' => ['nullable', 'string', 'max:255'],
             'locality' => ['nullable', 'string', 'max:255'],
             'q' => ['nullable', 'string', 'max:100'],
@@ -1098,6 +1127,7 @@ class KeluargaPemilihController extends Controller
         $culaCodes = $this->normalizeCulaCodeFilters($validated);
 
         return array_filter([
+            'hashtag' => $validated['hashtag'] ?? null,
             'udm' => filled($validated['udm'] ?? null) ? trim($validated['udm']) : null,
             'locality' => filled($validated['locality'] ?? null) ? trim($validated['locality']) : null,
             'q' => filled($validated['q'] ?? null) ? trim($validated['q']) : null,

@@ -1,4 +1,4 @@
-export async function createReviewedFamiliesWorkbook(families, { includeRemark = true, includeHouseCard = true, sheetName = 'Keluarga Disemak' } = {}) {
+export async function createReviewedFamiliesWorkbook(families, { includeRemark = true, includeCatatan = true, includeHouseCard = true, sheetName = 'Keluarga Disemak' } = {}) {
     const { default: ExcelJS } = await import('exceljs');
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet(sheetName, {
@@ -10,7 +10,7 @@ export async function createReviewedFamiliesWorkbook(families, { includeRemark =
         },
         headerFooter: { oddFooter: '' },
     });
-    const widths = [5, 17, 30, 9, 34, 17, ...(includeHouseCard ? [10] : []), ...(includeRemark ? [28] : []), 9, 22];
+    const widths = [5, 17, 30, 9, 34, 17, ...(includeHouseCard ? [10] : []), ...(includeRemark ? [28] : []), 9, ...(includeCatatan ? [22] : [])];
     const lastColumn = String.fromCharCode(64 + widths.length);
     sheet.columns = widths.map((width) => ({ width }));
     sheet.mergeCells(`A1:${lastColumn}1`);
@@ -25,7 +25,8 @@ export async function createReviewedFamiliesWorkbook(families, { includeRemark =
     const headers = ['Bil', 'No. K/P (Baru)', 'Nama Pemilih', 'No. Rumah', 'Alamat Kediaman', 'Tel. Bimbit'];
     if (includeHouseCard) headers.push('Kad Rumah');
     if (includeRemark) headers.push('Remark');
-    headers.push('Kod Cula', 'Catatan');
+    headers.push('Kod Cula');
+    if (includeCatatan) headers.push('Catatan');
     const localities = new Map();
     families.forEach((family, familyIndex) => {
         family.members.forEach((voter) => {
@@ -64,7 +65,7 @@ export async function createReviewedFamiliesWorkbook(families, { includeRemark =
                 /^0\d{9,10}$/.test(phone) ? `${phone.slice(0, 3)}-${phone.slice(3)}` : String(voter.phone_mobile || ''),
                 ...(includeHouseCard ? [''] : []),
                 ...(includeRemark ? [family.remark || ''] : []),
-                String(voter.cula_code ?? '').trim() === '?' ? '' : (voter.cula_code || ''), voter.catatan || '',
+                String(voter.cula_code ?? '').trim() === '?' ? '' : (voter.cula_code || ''), ...(includeCatatan ? [voter.catatan || ''] : []),
             ];
             const height = Math.max(34, ...values.map((value, index) => {
                 const lines = String(value).split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / Math.max(1, widths[index] - 3))), 0);
@@ -92,7 +93,7 @@ export async function createReviewedFamiliesWorkbook(families, { includeRemark =
 
 export async function exportReviewedFamilies(families, udm, { tab = 'reviewed' } = {}) {
     const sheetName = tab === 'unassigned' ? 'Pemilih Belum Keluarga' : tab === 'families' ? 'Senarai Keluarga' : 'Keluarga Disemak';
-    const workbook = await createReviewedFamiliesWorkbook(families, { includeRemark: tab === 'reviewed', includeHouseCard: tab === 'reviewed', sheetName });
+    const workbook = await createReviewedFamiliesWorkbook(families, { includeRemark: false, includeCatatan: false, includeHouseCard: tab === 'reviewed', sheetName });
     const buffer = await workbook.xlsx.writeBuffer();
     const url = URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
     const link = document.createElement('a');

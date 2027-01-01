@@ -31,6 +31,38 @@ it('denies automatic family management for a UDM account without a scope', funct
     $this->postJson(route('keluarga-pemilih.auto-father'))->assertForbidden();
 });
 
+it('saves multiple normalized hashtags and filters reviewed families and exports within scope', function () {
+    $user = User::factory()->withModules(['keluarga-pemilih'])->create([
+        'access_level' => 'udm', 'scope_key' => 'UDM 1',
+    ]);
+    $family = PemilihFamily::query()->create(['name' => 'Berhashtag', 'reviewed_at' => now(), 'remark' => 'Nota lama']);
+    $family->members()->attach(createKeluargaPemilihRecord());
+    $other = PemilihFamily::query()->create(['name' => 'Lain', 'reviewed_at' => now(), 'hashtags' => ['lain']]);
+    $other->members()->attach(createKeluargaPemilihRecord());
+    $outside = PemilihFamily::query()->create(['name' => 'Luar skop', 'reviewed_at' => now(), 'hashtags' => ['rahsia']]);
+    $outside->members()->attach(createKeluargaPemilihRecord(['dm' => 'UDM 2']));
+
+    $this->actingAs($user)->put(route('keluarga-pemilih.hashtags.update', $family), [
+        'hashtags' => ['#Bantuan', 'susulan', 'bantuan'], 'tab' => 'reviewed', 'udm' => 'UDM 1',
+    ])->assertRedirect();
+    expect($family->fresh()->hashtags)->toBe(['bantuan', 'susulan']);
+    expect($family->fresh()->remark)->toBe('Nota lama');
+    $params = ['tab' => 'reviewed', 'udm' => 'UDM 1', 'hashtag' => 'bantuan'];
+    $this->get(route('keluarga-pemilih.index', $params))->assertInertia(fn ($page) => $page
+        ->has('families.data', 1)->where('families.data.0.id', $family->id)
+        ->where('families.data.0.hashtags', ['bantuan', 'susulan'])
+        ->where('availableHashtags', ['bantuan', 'lain', 'susulan'])
+        ->where('filters.hashtag', 'bantuan'));
+    $this->getJson(route('keluarga-pemilih.index', [...$params, 'export' => 1]))
+        ->assertJsonCount(1, 'families')->assertJsonPath('families.0.id', $family->id);
+    $this->putJson(route('keluarga-pemilih.hashtags.update', $outside), ['hashtags' => ['ujian']])->assertNotFound();
+    $this->putJson(route('keluarga-pemilih.hashtags.update', $family), ['hashtags' => ['tidak sah']])->assertUnprocessable();
+    $this->put(route('keluarga-pemilih.hashtags.update', $family), ['hashtags' => []])->assertRedirect();
+    expect($family->fresh()->hashtags)->toBe([]);
+    $family->update(['reviewed_at' => null]);
+    $this->putJson(route('keluarga-pemilih.hashtags.update', $family), ['hashtags' => ['ujian']])->assertNotFound();
+});
+
 function createKeluargaPemilihRecord(array $attributes = []): PemilihRecord
 {
     return PemilihRecord::query()->create(array_merge([

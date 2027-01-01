@@ -12,6 +12,7 @@ class PemilihFamily extends Model
         'name',
         'address',
         'remark',
+        'hashtags',
         'created_by',
         'father_pemilih_record_id',
         'reviewed_at',
@@ -22,6 +23,7 @@ class PemilihFamily extends Model
     {
         return [
             'reviewed_at' => 'datetime',
+            'hashtags' => 'array',
         ];
     }
 

@@ -187,7 +187,7 @@ function FamilySection({ popup, hidden, onClose, children }) {
         : <section className="space-y-2.5">{children}</section>;
 }
 
-export default function KeluargaPemilihIndex({ families, managedFamily = null, unassignedVoters, stats, allStats, filters, familyTabCounts = { families: 0, reviewed: 0 }, udmSummaries: unorderedUdmSummaries, localities }) {
+export default function KeluargaPemilihIndex({ families, managedFamily = null, unassignedVoters, stats, allStats, filters, availableHashtags = [], familyTabCounts = { families: 0, reviewed: 0 }, udmSummaries: unorderedUdmSummaries, localities }) {
     const [exporting, setExporting] = useState(false);
     const [exportError, setExportError] = useState('');
     const [exportChoices, setExportChoices] = useState(null);
@@ -202,6 +202,7 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
             selectedCulaCodes.forEach((code) => params.append('cula_codes[]', code));
             if (filters.has_phone) params.set('has_phone', '1');
             if (filters.uncoded) params.set('uncoded', '1');
+            if (filters.hashtag) params.set('hashtag', filters.hashtag);
             const response = await fetch(`${route('keluarga-pemilih.index')}?${params}`, { headers: { Accept: 'application/json' } });
             if (!response.ok) throw new Error('Eksport gagal. Sila cuba lagi.');
             const data = await response.json();
@@ -392,6 +393,7 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
                 ...(query ? { q: query } : {}),
                 ...(filters.tab === 'unassigned' && selectedCulaCodes.length ? { cula_codes: selectedCulaCodes } : {}),
                 ...(filters.udm && filters.tab ? { tab: filters.tab } : {}),
+                ...(filters.tab === 'reviewed' && filters.hashtag ? { hashtag: filters.hashtag } : {}),
             }, {
                 preserveState: true,
                 preserveScroll: true,
@@ -403,7 +405,7 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
         }, 300);
 
         return () => window.clearTimeout(timer);
-    }, [familySearch, filters.locality, filters.q, filters.tab, filters.udm, filters.has_phone, filters.uncoded, selectedCulaCodes]);
+    }, [familySearch, filters.locality, filters.q, filters.tab, filters.udm, filters.has_phone, filters.uncoded, filters.hashtag, selectedCulaCodes]);
 
     const updateFamilySearch = (value) => {
         familySearchRef.current = value;
@@ -480,6 +482,7 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
         udm: filters.udm || null,
         locality: filters.locality || null,
         q: filters.q || null,
+        hashtag: filters.tab === 'reviewed' ? filters.hashtag || null : null,
         cula_codes: filters.tab === 'unassigned' ? selectedCulaCodes : [],
         has_phone: filters.has_phone ? 1 : 0,
         uncoded: filters.uncoded ? 1 : 0,
@@ -522,6 +525,7 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
             ...(locality ? { locality } : {}),
             ...(familySearch.trim() ? { q: familySearch.trim() } : {}),
             tab: filters.tab,
+            ...(filters.tab === 'reviewed' && filters.hashtag ? { hashtag: filters.hashtag } : {}),
             ...(filters.tab === 'unassigned' && selectedCulaCodes.length ? { cula_codes: selectedCulaCodes } : {}),
         }, {
             preserveState: true,
@@ -1280,6 +1284,18 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
                     <span className="text-[11px] text-slate-500">Eksport Excel mengikut penapis aktif.</span>
                 </div>}
 
+                {filters.udm && filters.tab === 'reviewed' && availableHashtags.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3">
+                        <span className="text-xs font-bold text-slate-700">Hashtag</span>
+                        {[null, ...availableHashtags].map((tag) => (
+                            <button key={tag || 'all'} type="button" aria-pressed={(filters.hashtag || null) === tag}
+                                className={`rounded-full border px-3 py-1 text-xs font-semibold ${(filters.hashtag || null) === tag ? 'border-green-600 bg-green-600 text-white' : 'border-slate-200 text-slate-700 hover:bg-green-50'}`}
+                                onClick={() => router.get(route('keluarga-pemilih.index'), { ...currentRouteFilters(), hashtag: tag, page: 1 }, { preserveScroll: true })}>
+                                {tag ? `#${tag}` : 'Semua'}
+                            </button>
+                        ))}
+                    </div>
+                )}
                 {exportChoices && <Modal show onClose={() => !exporting && setExportChoices(null)} maxWidth="4xl" title="Pilih keluarga untuk eksport Excel">
                     <form onSubmit={downloadSelectedFamilies} className="flex max-h-[85dvh] flex-col bg-white text-slate-900">
                         <div className="flex shrink-0 items-start gap-3 border-b border-green-100 bg-green-50/70 px-4 py-5 sm:px-6">
@@ -1443,7 +1459,7 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
                                                     <form className="mt-2 space-y-2" onSubmit={(event) => {
                                                         event.preventDefault();
                                                         if (savingRemark) return;
-                                                        router.put(route('keluarga-pemilih.remark.update', family.id), { ...currentRouteFilters(), remark: remarkDraft.text }, {
+                                                        router.put(route('keluarga-pemilih.hashtags.update', family.id), { ...currentRouteFilters(), hashtags: remarkDraft.text.split(/[\s,#]+/u).filter(Boolean) }, {
                                                             preserveScroll: true,
                                                             onStart: () => setSavingRemark(true),
                                                             onFinish: () => setSavingRemark(false),
@@ -1451,19 +1467,20 @@ export default function KeluargaPemilihIndex({ families, managedFamily = null, u
                                                         });
                                                     }}>
                                                         <label className="block text-xs font-semibold text-slate-700">
-                                                            Catatan keluarga
-                                                            <textarea autoFocus rows={3} maxLength={2000} disabled={savingRemark} className="input-field mt-1 w-full text-xs" value={remarkDraft.text} onChange={(event) => setRemarkDraft({ id: family.id, text: event.target.value })} />
+                                                            Hashtag keluarga
+                                                            <input autoFocus maxLength={1100} placeholder="#bantuan #susulan" disabled={savingRemark} className="input-field mt-1 w-full text-xs" value={remarkDraft.text} onChange={(event) => setRemarkDraft({ id: family.id, text: event.target.value })} />
                                                         </label>
-                                                        {errors.remark && <p role="alert" className="text-xs text-rose-700">{errors.remark}</p>}
+                                                        <p className="text-xs text-slate-500">Pisahkan hashtag dengan ruang atau koma. Maksimum 20 hashtag; huruf, nombor, _ dan - sahaja.</p>
+                                                        {Object.entries(errors).filter(([key]) => key === 'hashtags' || key.startsWith('hashtags.')).map(([key, message]) => <p key={key} role="alert" className="text-xs text-rose-700">{message}</p>)}
                                                         <div className="flex gap-2">
-                                                            <button type="submit" disabled={savingRemark} className="btn-ghost text-green-800">{savingRemark ? 'Menyimpan…' : 'Simpan catatan'}</button>
+                                                            <button type="submit" disabled={savingRemark} className="btn-ghost text-green-800">{savingRemark ? 'Menyimpan…' : 'Simpan hashtag'}</button>
                                                             <button type="button" disabled={savingRemark} onClick={() => setRemarkDraft(null)} className="btn-ghost">Batal</button>
                                                         </div>
                                                     </form>
                                                 ) : (
                                                     <div className="mt-2 text-xs">
-                                                        {family.remark && <p className="whitespace-pre-wrap break-words text-slate-700"><strong>Catatan: </strong>{family.remark}</p>}
-                                                        <button type="button" disabled={savingRemark} className="mt-1 font-semibold text-green-700 hover:underline" onClick={() => setRemarkDraft({ id: family.id, text: family.remark || '' })}>{family.remark ? 'Sunting catatan' : 'Tambah catatan'}</button>
+                                                        <div className="flex flex-wrap gap-1">{(family.hashtags || []).map((tag) => <span key={tag} className="rounded-full bg-green-50 px-2 py-1 font-semibold text-green-800">#{tag}</span>)}</div>
+                                                        <button type="button" disabled={savingRemark} className="mt-1 font-semibold text-green-700 hover:underline" onClick={() => setRemarkDraft({ id: family.id, text: (family.hashtags || []).map((tag) => `#${tag}`).join(' ') })}>{family.hashtags?.length ? 'Sunting hashtag' : 'Tambah hashtag'}</button>
                                                     </div>
                                                 ))}
                                             </div>
